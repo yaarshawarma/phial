@@ -120,12 +120,12 @@ main { position:relative; display:flex; flex-direction:column; height:100vh; min
 #glow.lit { opacity:1; }
 #glow i { position:absolute; left:0; top:0; border-radius:50%; will-change:transform; mix-blend-mode:screen; }
 #glow .far { width:1300px; height:900px; margin:-450px 0 0 -650px; filter:blur(30px);
-  background:radial-gradient(closest-side, rgba(150,110,70,.045), rgba(150,110,70,.03) 25%, rgba(110,120,130,.02) 50%,
+  background:radial-gradient(closest-side, rgba(150,110,70,.02), rgba(150,110,70,.014) 25%, rgba(110,120,130,.009) 50%,
              rgba(80,110,130,.012) 75%, transparent); }
 #glow .near { width:620px; height:520px; margin:-260px 0 0 -310px; filter:blur(24px);
-  background:radial-gradient(closest-side, rgba(217,165,105,.05), rgba(217,165,105,.03) 30%, rgba(200,150,100,.012) 60%, transparent); }
+  background:radial-gradient(closest-side, rgba(217,165,105,.022), rgba(217,165,105,.013) 30%, rgba(200,150,100,.005) 60%, transparent); }
 #glow .heart { width:180px; height:180px; margin:-90px 0 0 -90px; filter:blur(18px);
-  background:radial-gradient(closest-side, rgba(245,222,180,.045), rgba(236,200,150,.018) 50%, transparent); }
+  background:radial-gradient(closest-side, rgba(245,222,180,.02), rgba(236,200,150,.008) 50%, transparent); }
 main::after { content:""; position:absolute; inset:0; pointer-events:none; z-index:0; opacity:.06; mix-blend-mode:overlay;
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
 #flies { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:0; }
