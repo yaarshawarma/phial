@@ -12,7 +12,12 @@ session with a two-minute recall, and can play a YouTube video or playlist of yo
 
 If you plan study blocks in Apple Calendar, name that calendar in `config.json` (`"calendar"`). Phial shows them
 as a week view (and today's on Home), where you tick each block done or missed and open it to see the full task or
-study it with the tutor. The tutor is told which blocks you're behind on. Calendar stays where you plan; Phial
+study it with the tutor. The tutor is told which blocks you're behind on.
+
+Everything follows one **path** (see [design/research.md](design/research.md), section 12): each day runs warm-up
+retrieval, then each planned block with the study method that fits it and the course's phase (Learn, Practise,
+Exam-ready, exam day), then a two-minute blurt. Home shows today's path, each course shows its phase and next step,
+and a chat started from a step shows that step above it, so ticking it done anywhere ticks it everywhere. Calendar stays where you plan; Phial
 re-reads it every ten minutes or when you press Sync (the first time, macOS asks to let Phial read Calendar).
 
 ## Set up

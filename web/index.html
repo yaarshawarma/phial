@@ -84,9 +84,10 @@ body.resting #vessel .liquid { opacity:.42; }
 .music { grid-column:1 / -1; display:flex; gap:14px; align-items:baseline; margin-top:6px; font-size:13.5px; color:var(--dim); }
 .music .act { font-size:11px; padding:0; }
 .music .act.on { color:var(--spirit); }
-#m-frame { grid-column:1 / -1; margin-top:8px; aspect-ratio:16 / 9; width:100%; border:1px solid var(--shade); opacity:.8; }
-#m-frame[hidden] { display:none; }
-#m-frame iframe { width:100%; height:100%; border:0; display:block; }
+/* the player itself is kept out of sight: Phial shows only the track name and its own controls */
+#m-frame { position:fixed; left:-10000px; top:0; width:240px; height:135px; pointer-events:none; }
+#m-title { grid-column:1 / -1; font-size:13px; font-style:italic; color:var(--dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:2px; }
+#m-title.playing { color:var(--ash); }
 
 /* ---------- main hall ---------- */
 main { position:relative; display:flex; flex-direction:column; height:100vh; min-width:0;
@@ -296,6 +297,48 @@ textarea::placeholder { color:var(--dim); font-style:italic; }
 .today-plan .tk .act { font-size:10.5px; padding:0; color:var(--dim); }
 .today-plan .tk .act.on.done { color:var(--spirit); } .today-plan .tk .act.on.missed { color:var(--ember); }
 .today-plan .it.done .tx { color:var(--dim); text-decoration:line-through; text-decoration-color:rgba(169,214,229,.4); }
+/* ---------- the path: today's steps in their research-backed order, shared by Home, courses, chats and the plan ---------- */
+.path { position:relative; margin-top:4px; }
+.path::before { content:""; position:absolute; left:93px; top:18px; bottom:18px; width:1px; background:var(--shade); }
+.ps { display:grid; grid-template-columns:80px 1fr auto; gap:0 30px; padding:12px 0; position:relative; }
+.ps::before { content:""; position:absolute; left:90px; top:19px; width:7px; height:7px; transform:rotate(45deg); background:var(--abyss); border:1px solid var(--ash); }
+.ps.done::before { background:var(--spirit); border-color:var(--spirit); }
+.ps.missed::before { border-color:var(--ember); background:var(--ember); }
+.ps.cur::before { border-color:var(--spirit); box-shadow:0 0 10px var(--spirit); }
+.ps.cur { background:linear-gradient(90deg, transparent 0, rgba(169,214,229,.05) 100px, transparent); }
+.ps .pt { text-align:right; font:12px var(--cap); letter-spacing:.08em; color:var(--ash); padding-top:2px; line-height:1.5; }
+.ps .pt small { display:block; font:11px var(--serif); letter-spacing:0; color:var(--dim); text-transform:none; }
+.ps .pm { font:11.5px var(--cap); letter-spacing:.14em; text-transform:uppercase; color:var(--ink); }
+.ps .pm .m { color:var(--spirit); }
+.ps.cur .pm::after { content:"  ◆ now"; color:var(--spirit); font-size:10.5px; }
+.ps .tx { font-size:15.5px; line-height:1.4; color:var(--ash); margin-top:2px; }
+.ps.done .tx { color:var(--dim); text-decoration:line-through; text-decoration-color:rgba(169,214,229,.35); }
+.ps .why { font-size:13.5px; color:var(--dim); font-style:italic; margin-top:3px; }
+.ps .pa { display:flex; flex-direction:column; align-items:flex-end; gap:4px; }
+.ps .pa .act { font-size:11px; padding:0; }
+.ps .pa .tk { display:flex; gap:12px; }
+.ps .pa .tk .act { color:var(--dim); font-size:10.5px; }
+.ps .pa .tk .act.on.done { color:var(--spirit); } .ps .pa .tk .act.on.missed { color:var(--ember); }
+.phase { font:10.5px var(--cap); letter-spacing:.14em; text-transform:uppercase; color:var(--spirit); margin-left:8px; }
+.phase.ready { color:var(--ember); }
+/* a chat that is a step: the step above the conversation */
+.stepbar { display:grid; grid-template-columns:1fr auto; gap:6px 24px; align-items:center; margin:0 0 22px; padding:12px 16px; border:1px solid var(--shade); border-left:2px solid var(--spirit); background:rgba(169,214,229,.035); }
+.stepbar .pm { font:11px var(--cap); letter-spacing:.14em; text-transform:uppercase; color:var(--spirit); }
+.stepbar .tx { font-size:15px; color:var(--ash); line-height:1.4; }
+.stepbar .acts { display:flex; gap:16px; grid-row:span 2; }
+.stepbar .act { font-size:11px; padding:0; }
+.stepbar .act.on.done { color:var(--spirit); } .stepbar .act.on.missed { color:var(--ember); }
+.stepbar.done { border-left-color:var(--dim); }
+.coursepath { margin:6px 0 22px; padding:12px 0; border-top:1px solid var(--shade); border-bottom:1px solid var(--shade); font-size:15.5px; color:var(--ash); }
+.coursepath b { font:11.5px var(--cap); letter-spacing:.14em; text-transform:uppercase; color:var(--spirit); font-weight:400; }
+.coursepath .next { margin-top:6px; display:flex; justify-content:space-between; gap:20px; align-items:baseline; }
+.mode.rec { border-color:var(--spirit-dim); }
+.mode.rec .nm::after { content:" ◆ suits this phase"; font:10.5px var(--cap); letter-spacing:.1em; color:var(--spirit); }
+#blk .method { margin-top:16px; padding-top:12px; border-top:1px solid var(--shade); }
+#blk .method b { font:11.5px var(--cap); letter-spacing:.14em; text-transform:uppercase; color:var(--spirit); font-weight:400; }
+#blk .method p { margin:4px 0 0; font-size:14.5px; color:var(--ash); font-style:italic; }
+#blk .linked { margin-top:12px; font-size:14.5px; }
+#blk .linked a { display:block; color:var(--ash); padding:2px 0; } #blk .linked a:hover { color:var(--ink); }
 @media (prefers-reduced-motion: reduce) { .dust { display:none; } * { animation:none !important; } }
 @media (max-width: 900px) { body { grid-template-columns:240px 1fr; } #log, form, .bar { padding-left:22px; padding-right:22px; } .course .nm { display:none; } .road::before { left:64px; } .stop { grid-template-columns:52px 1fr auto; gap:0 26px; } .stop::before { left:61px; } }
 </style>
@@ -337,8 +380,9 @@ textarea::placeholder { color:var(--dim); font-style:italic; }
     <div class="controls"><button class="act" id="t-go">Start</button><button class="act" id="t-skip">Skip</button><button class="act" id="t-reset">Reset</button></div>
     <div class="tfoot"><span id="seals" title="Focus sessions finished in this chat (a long rest after four)"></span><span class="lengths"><button id="len-focus" title="Focus length: click to change">25</button> / <button id="len-rest" title="Rest length: click to change">5</button> min</span></div>
     <div class="tfoot" style="margin-top:0"><span id="tally"></span></div>
-    <div class="music" id="music" hidden><span>Music</span><button class="act" id="m-on" title="Play your focus music during focus sessions">On</button><button class="act" id="m-mute" title="Mute the music, keep it playing">Mute</button></div>
-    <div id="m-frame" hidden><div id="m-player"></div></div>
+    <div class="music" id="music" hidden><span>Music</span><button class="act" id="m-on" title="Play your focus music during focus sessions">On</button><button class="act" id="m-mute" title="Mute the music, keep it playing">Mute</button><button class="act" id="m-next" title="Next track">Next ❯</button></div>
+    <div id="m-title" hidden></div>
+    <div id="m-frame" aria-hidden="true"><div id="m-player"></div></div>
   </div>
 </aside>
 <main>
@@ -359,6 +403,7 @@ textarea::placeholder { color:var(--dim); font-style:italic; }
 </main>
 <script>
 const $ = s => document.querySelector(s);
+let pendingStep = null;   // a path step being started: its chat is linked to the calendar block
 let courses = [], course = null, chatId = null, chatTitle = "", busy = false, view = "home", showAll = false, confidence = null;
 
 const STARTERS = ["What's on the final, and what should I prioritise with the days left?", "Quiz me on my weakest topic",
@@ -478,12 +523,12 @@ function showHome() {
       <span class="act go">${due ? "Review" : "Mixed quiz"}</span></button>` };
   }).sort((a, b) => (b.due > 0) - (a.due > 0) || a.d - b.d).slice(0, 4);
   html += `<div id="home-blocks"></div>`;
-  if (plan.length) html += `<h3 class="head">Today's practice</h3><div class="plan">${plan.map(p => p.html).join("")}</div>`;
+  if (plan.length) html += `<div id="home-practice"><h3 class="head">Today's practice</h3><div class="plan">${plan.map(p => p.html).join("")}</div></div>`;
   html += `<h3 class="head">The road to the finals</h3><div class="road">` + courses.map(c => {
     const d = daysTo(c.exam);
     return `<a class="stop ${d === null ? "past" : ""} ${c === next ? "first" : ""}" href="${courseUrl(c.code)}">
       <div class="dt"><b>${fmtDate(c.exam, { month:"short", day:"numeric" })}</b><span>${fmtDate(c.exam, { weekday:"short" })} ${fmtDate(c.exam, { hour:"numeric", minute:"2-digit" }).replace(":00", "")}</span></div>
-      <div class="what"><span class="code">${c.code}</span> <span class="nm">· ${esc(c.name)}</span>
+      <div class="what"><span class="code">${c.code}</span> <span class="nm">· ${esc(c.name)}</span>${phaseOf(c) ? `<span class="phase ${["Exam-ready", "Exam day"].includes(phaseOf(c).name) ? "ready" : ""}">${phaseOf(c).name}</span>` : ""}
         <div class="fmt">${esc(formatLine(c))}</div>
         ${c.weak.length ? `<div class="weak">due: ${c.weak.slice(0, 3).map(w => esc(w.topic)).join(" · ")}</div>` : ""}</div>
       <div class="left ${d !== null && d <= 3 ? "soon" : ""}">${daysText(d)}<small>${c.chats ? `${c.chats} chat${c.chats === 1 ? "" : "s"}` : "not started"}</small></div></a>`;
@@ -492,7 +537,7 @@ function showHome() {
   document.querySelectorAll(".plan .item").forEach(b => b.onclick = async () => { await go(courseUrl(b.dataset.code)); ask(b.dataset.send); });
   fetch("/api/stats").then(r => r.json()).then(st => { st.name && $("#who") && ($("#who").textContent = `, ${st.name}`); const s = st.calibration.sure; $("#st-cal") && ($("#st-cal").textContent = s ? `${Math.round(100 * s.right / s.n)}%` : "–"); });
   $("#home-quiz")?.addEventListener("click", async () => { await go(courseUrl(next.code)); startQuiz(); });
-  Plan.today();
+  Path.home();
   bar(); drawCourses();
   loadChats().then(list => {
     $("#recent").innerHTML = list.slice(0, 4).map(c => `<a class="chat" href="/c/${c.id}"><span class="t">${esc(c.title)}</span><span class="c">${c.course}</span></a>`).join("")
@@ -507,12 +552,14 @@ function showCourse(code) {
   view = "course"; course = code; chatId = null; chatTitle = ""; showAll = false;
   const list = (courses.find(c => c.code === code)?.starters || []).concat(STARTERS).slice(0, 4);
   const due = c.review.due.length;
-  $("#inner").innerHTML = courseHead(c) +
-    `<h3 class="head">Ways to study</h3><div class="modes">${MODES.map((m, i) => `<button class="mode" data-i="${i}"><span class="nm">${m.name}</span><span class="why">${m.why}</span>
+  const ph = phaseOf(c), rec = { "Learn": ["Pretest me", "Teach me"], "Practise": ["Mixed quiz", "Review due"], "Exam-ready": ["Mock exam", "Review due"], "Exam day": ["Review due"] }[ph?.name] || [];
+  $("#inner").innerHTML = courseHead(c) + (ph ? `<div class="coursepath" id="coursepath"><b>${ph.name}</b> · ${ph.days === 0 ? "the final is today" : `${ph.days} day${ph.days === 1 ? "" : "s"} to the final`}: ${ph.why}.<div class="next" id="course-next"></div></div>` : "") +
+    `<h3 class="head">Ways to study</h3><div class="modes">${MODES.map((m, i) => `<button class="mode ${rec.includes(m.name) ? "rec" : ""}" data-i="${i}"><span class="nm">${m.name}</span><span class="why">${m.why}</span>
       <span class="n ${i === 0 && due ? "hot" : ""}">${i === 0 ? (due ? `${due} due` : "none due") : ""}</span></button>`).join("")}</div>
      <h3 class="head">Or ask about</h3><div class="starters">${list.map(s => `<button>${esc(s)}</button>`).join("")}</div>
      <div class="hint" style="margin-top:22px">…or type your own question below.</div>`;
   document.querySelectorAll(".mode").forEach(b => b.onclick = () => runMode(MODES[b.dataset.i]));
+  Path.courseNext(code);
   document.querySelectorAll(".starters button").forEach(b => b.onclick = () => ask(b.textContent));
   bar(); drawCourses(); loadChats(); Timer.refresh();
   $("#input").focus();
@@ -532,7 +579,8 @@ async function showChat(id) {
   if (data.error) return go("/", true);
   view = "chat"; chatId = id; course = data.course; chatTitle = data.title; showAll = false;
   const c = courses.find(x => x.code === course);
-  $("#inner").innerHTML = c ? courseHead(c, true) : "";
+  $("#inner").innerHTML = (c ? courseHead(c, true) : "") + (data.block_uid ? `<div id="stepbar"></div>` : "");
+  if (data.block_uid) Path.stepBar(data.block_uid);
   data.turns.forEach((t, i) => {
     const v = addTurn(t.question);
     const live = data.live && i === data.turns.length - 1;
@@ -540,6 +588,108 @@ async function showChat(id) {
   });
   bar(); drawCourses(); loadChats(); Timer.refresh(); scrollDown(true);
 }
+
+// ---------- the path: today's steps in a research-backed order (design/research.md, "The path") ----------
+// The server orders the day: a retrieval warm-up, each calendar block with the method that fits it and the course's
+// phase, then a blurt to close the day. Home shows it, each course shows its next step, a chat started from a step
+// shows that step above it, and ticking a step anywhere ticks it everywhere.
+const PHASES = [[0, "Exam day", "review only: what's due, then rest"], [2, "Exam-ready", "mock exams and misses; nothing new"],
+                [7, "Practise", "mixed practice and reviews across the whole course"], [1e9, "Learn", "pretest and worked examples for what's left, with reviews of what you've learned"]];
+function phaseOf(c) {
+  const d = daysTo(c?.exam);
+  if (d === null || d === undefined) return null;
+  const [, name, why] = PHASES.find(([most]) => d <= most);
+  return { name, why, days: d };
+}
+const Path = (() => {
+  let steps = [];
+  const hm = t => new Date(t * 1000).toLocaleTimeString("en-CA", { hour:"numeric", minute:"2-digit" }).replace(":00", "").replace(/\s?([ap])\.?m\.?/i, (_, x) => x.toLowerCase() + "m");
+  const task = st => st.task.replace(/^STUDY\s*·\s*/i, "").replace(st.course ? new RegExp("^" + st.course + "\\s*·\\s*") : /^$/, "");
+  const post = (url, body) => fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+
+  async function load() { const r = await (await fetch("/api/path")).json(); steps = r.calendar ? r.steps : []; return steps; }
+
+  async function tick(st, status) {
+    status = st.status === status ? null : status;               // the lit tick again clears it
+    if (st.kind === "block") await post("/api/plan/mark", { uid: st.key, status }); else await post("/api/path/tick", { key: st.key, status });
+    st.status = status;
+  }
+
+  // open a step: continue its newest chat, or start one in its course with the step's method, and start the timer
+  async function start(st, fresh) {
+    Timer.begin();
+    if (!fresh && st.chats?.length) return go(`/c/${st.chats[0].id}`);
+    await go(courseUrl(st.course));
+    if (st.kind === "block") pendingStep = { uid: st.key, title: task(st).slice(0, 60) };
+    const when = st.kind === "block" ? ` (${hm(st.start)}–${hm(st.end)})` : "";
+    ask(st.kind === "warmup" ? "Review: my due topics" : st.kind === "close" ? "Blurt: what I studied today, across my courses"
+      : `${st.send}.\n\nStep from my study path${when}: ${task(st)}${st.notes ? "\n\nNotes: " + st.notes : ""}`);
+  }
+
+  function row(st) {
+    const cls = [st.status || "", st.current ? "cur" : ""].join(" ");
+    const started = st.chats?.length;
+    return `<div class="ps ${cls}" data-key="${esc(st.key)}"><div class="pt">${hm(st.start)}<small>${st.kind === "block" ? `${Math.round((st.end - st.start) / 60)} min` : st.kind === "warmup" ? "10 min" : "2 min"}</small></div>
+      <div><div class="pm">${esc(st.course || "")}${st.course ? " · " : ""}<span class="m">${esc(st.label)}</span></div>
+        <div class="tx">${esc(task(st))}</div><div class="why">${esc(st.why)}</div></div>
+      <div class="pa"><button class="act go" data-go="${esc(st.key)}">${started ? "Continue" : st.current ? "Start" : "Open"}</button>
+        <span class="tk"><button class="act done ${st.status === "done" ? "on" : ""}" data-s="done">✓ Done</button><button class="act missed ${st.status === "missed" ? "on" : ""}" data-s="missed">Missed</button></span></div></div>`;
+  }
+  function bind(box, redraw) {
+    box.querySelectorAll(".ps").forEach(el => {
+      const st = steps.find(x => x.key === el.dataset.key);
+      el.querySelector("[data-go]").onclick = () => start(st);
+      el.querySelectorAll(".tk .act").forEach(b => b.onclick = async () => { await tick(st, b.dataset.s); await load(); redraw(); });
+    });
+  }
+
+  async function home() {
+    await load();
+    const left = steps.filter(st => !st.status).length;
+    $("#nav-plan").hidden = !steps.length;
+    $("#pl-count").textContent = steps.length ? (left ? `· ${left} steps left today` : "· today's path done") : "";
+    const box = $("#home-blocks");
+    if (!box || !steps.length) return;
+    $("#home-practice")?.remove();                                // the warm-up step does its job now
+    const done = steps.filter(st => st.status === "done").length;
+    box.innerHTML = `<h3 class="head">Today's path · ${done} of ${steps.length} done <a class="act" href="/plan" style="float:right;font-size:11px;padding:0">The week ❯</a></h3>
+      <div class="path">${steps.map(row).join("")}</div>`;
+    bind(box, home);
+  }
+
+  async function courseNext(code) {
+    const now = Date.now() / 1000, d = new Date(); d.setHours(0, 0, 0, 0);
+    const r = await (await fetch(`/api/plan?from=${d / 1000}&to=${d / 1000 + 21 * 86400}`)).json();
+    const next = r.blocks.find(b => b.course === code && !b.status && b.end > now);
+    const box = $("#course-next");
+    if (!box || !next) return;
+    const st = { ...next, key: next.uid, kind: "block", task: next.title };
+    box.innerHTML = `<span>Next on your path: <b>${esc(next.label)}</b> · ${fmtDate(next.start * 1000, { weekday:"short" })} ${hm(next.start)} · ${esc(task(st).slice(0, 90))}${task(st).length > 90 ? "…" : ""}</span>
+      <button class="act go" id="course-go">${next.chats.length ? "Continue" : "Start"}</button>`;
+    $("#course-go").onclick = () => start(st);
+  }
+
+  async function stepBar(uid) {
+    const r = await (await fetch(`/api/plan?from=0&to=9e12`)).json();
+    const b = r.blocks.find(x => x.uid === uid), box = $("#stepbar");
+    if (!b || !box) return;
+    const st = { ...b, key: b.uid, kind: "block", task: b.title };
+    const draw = () => {
+      box.className = `stepbar ${st.status || ""}`;
+      box.innerHTML = `<div class="pm">Path step · ${fmtDate(b.start * 1000, { weekday:"short" })} ${hm(b.start)}–${hm(b.end)} · ${esc(b.label)}</div>
+        <div class="acts"><button class="act done ${st.status === "done" ? "on" : ""}" data-s="done">✓ Done</button><button class="act missed ${st.status === "missed" ? "on" : ""}" data-s="missed">Missed</button><button class="act go" id="step-next">Next step</button></div>
+        <div class="tx">${esc(task(st))}</div>`;
+      box.querySelectorAll("[data-s]").forEach(x => x.onclick = async () => { await tick(st, x.dataset.s); draw(); });
+      $("#step-next").onclick = async () => {
+        await load();
+        const nxt = steps.find(x => x.current) || steps.find(x => !x.status);
+        if (nxt && nxt.key !== uid) start(nxt); else go("/");
+      };
+    };
+    draw();
+  }
+  return { home, start, courseNext, stepBar };
+})();
 
 // ---------- study plan: the calendar's study blocks, a week at a time, each ticked done or missed ----------
 // Blocks come from the calendar named in config.json (the server re-reads it every ten minutes, or on Sync).
@@ -566,7 +716,7 @@ const Plan = (() => {
     status = b.status === status ? null : status;          // clicking the lit tick again clears it
     await fetch("/api/plan/mark", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ uid, status }) });
     b.status = status;
-    if (view === "plan") { draw(); if (open === uid) detail(uid); } else today();
+    if (view === "plan") { draw(); if (open === uid) detail(uid); }
   }
 
   async function show() {
@@ -644,34 +794,16 @@ const Plan = (() => {
       <div class="task">${esc(task(b))}</div>
       ${b.notes ? `<div class="notes">${esc(b.notes).replace(/https?:\/\/[^\s<]+/g, u => `<a href="${u}" target="_blank" style="color:var(--spirit);border-bottom:1px solid var(--spirit-dim)">${u.length > 48 ? u.slice(0, 46) + "…" : u}</a>`)}</div>` : ""}
       <div class="ticks"><button class="act done ${b.status === "done" ? "on" : ""}" data-s="done">✓ Done</button><button class="act missed ${b.status === "missed" ? "on" : ""}" data-s="missed">Missed</button></div>
-      ${c ? `<button class="act go study" id="blk-study">Study this with Phial</button>` : ""}`;
+      <div class="method"><b>Method · ${esc(b.label)}</b><p>${esc(b.why)}</p></div>
+      ${c ? `<button class="act go study" id="blk-study">${b.chats.length ? "Start another chat for this step" : "Start this step"}</button>` : ""}
+      ${b.chats.length ? `<div class="linked"><div class="label" style="margin-top:8px">Chats for this step</div>${b.chats.map(x => `<a href="/c/${x.id}">${esc(x.title)}</a>`).join("")}</div>` : ""}`;
     $("#blk").classList.add("open");
     $("#blk-x").onclick = close;
     $("#blk").querySelectorAll(".ticks .act").forEach(x => x.onclick = () => mark(uid, x.dataset.s));
-    $("#blk-study")?.addEventListener("click", async () => {
-      close(); await go(courseUrl(b.course));
-      ask(`Study block from my plan (${hm(b.start)}–${hm(b.end)}): ${task(b)}${b.notes ? "\n\nNotes: " + b.notes : ""}\n\nTake me through it the way the plan says, one step at a time.`);
-    });
+    $("#blk-study")?.addEventListener("click", () => { close(); Path.start({ ...b, key: b.uid, kind: "block", task: b.title }, true); });
   }
   function close() { open = null; $("#blk").classList.remove("open"); document.querySelectorAll(".blk.sel").forEach(x => x.classList.remove("sel")); }
   document.addEventListener("keydown", e => { if (e.key === "Escape" && open) close(); });
-
-  async function today() {                                     // Home: today's blocks, with ticks
-    const d = new Date(); d.setHours(0, 0, 0, 0);
-    const r = await fetchRange(+d, +addDays(d, 1));
-    blocks = r.blocks.filter(b => b.start * 1000 >= +d);      // last night's late blocks belong to yesterday
-    const left = blocks.filter(b => !b.status && b.end * 1000 > Date.now()).length;
-    $("#pl-count").textContent = left ? `· ${left} left today` : "";
-    const box = $("#home-blocks");
-    if (!box || !enabled) return;
-    box.innerHTML = `<h3 class="head">Today on your plan <a class="act" href="/plan" style="float:right;font-size:11px;padding:0">Open the week ❯</a></h3>` + (blocks.length
-      ? `<div class="today-plan">${blocks.map(b => `<div class="it ${b.status || ""}"><span class="tm">${hm(b.start)}–${hm(b.end)}</span>
-          <span class="tx" data-uid="${esc(b.uid)}"><b>${esc(b.course)}</b>${esc(task(b))}</span>
-          <span class="tk"><button class="act done ${b.status === "done" ? "on" : ""}" data-uid="${esc(b.uid)}" data-s="done">✓ Done</button><button class="act missed ${b.status === "missed" ? "on" : ""}" data-uid="${esc(b.uid)}" data-s="missed">Missed</button></span></div>`).join("")}</div>`
-      : `<div class="none" style="padding:6px 0 0">Nothing on the calendar today.</div>`);
-    box.querySelectorAll(".tk .act").forEach(x => x.onclick = () => mark(x.dataset.uid, x.dataset.s));
-    box.querySelectorAll(".tx").forEach(x => x.onclick = async () => { await go("/plan"); detail(x.dataset.uid); });
-  }
 
   async function sync() {
     $("#bar-sync").textContent = "Syncing…";
@@ -680,7 +812,7 @@ const Plan = (() => {
     if (!r.ok) alert(r.error);
     if (view === "plan") load();
   }
-  return { show, close, today, sync };
+  return { show, close, sync };
 })();
 
 // ---------- routing: / home, /course/<code>, /c/<chat> ----------
@@ -785,7 +917,8 @@ function render(v, final) {
 function md(text) {
   if (!window.marked) return `<p style="white-space:pre-wrap">${esc(text)}</p>`;  // offline: the libraries didn't load
   const math = [];
-  text = text.replace(/\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]|\$([^\n$]+?)\$|\\\(([\s\S]+?)\\\)/g, (m, a, b, c, d) => {
+  // inline $…$ is maths only when it doesn't look like money: "$K=70$" yes, "$100 today … 6%, $" no
+  text = text.replace(/\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]|(?<![\\\w$])\$(?![\s\d])([^\n$]+?)(?<!\s)\$(?!\d)|\\\(([\s\S]+?)\\\)/g, (m, a, b, c, d) => {
     math.push({ tex: a ?? b ?? c ?? d, display: a != null || b != null }); return `@@MATH${math.length - 1}@@`; });
   let html = marked.parse(text);
   return html.replace(/@@MATH(\d+)@@/g, (m, i) => {
@@ -801,14 +934,17 @@ async function ask(question) {
   if (confidence && !$("#conf").hidden) question = `[confidence: ${confidence}] ${question}`;
   showConf(false);
   if (!chatId) {                                   // first question: the course page becomes a chat
-    $("#inner").innerHTML = courseHead(courses.find(x => x.code === course), true);
+    const step = pendingStep;
+    $("#inner").innerHTML = courseHead(courses.find(x => x.code === course), true) + (step ? `<div id="stepbar"></div>` : "");
+    if (step) setTimeout(() => Path.stepBar(step.uid), 0);
     view = "chat"; chatTitle = question.slice(0, 80); bar();
   }
   const v = addTurn(question);  // addTurn shows the confidence as a small label, not the prefix
   scrollDown(true);
   setBusy(true);
   const res = await fetch("/api/ask", { method: "POST", headers: { "Content-Type": "application/json" },
-                                        body: JSON.stringify({ question, chat_id: chatId, course }) });
+                                        body: JSON.stringify({ question, chat_id: chatId, course, block_uid: chatId ? undefined : pendingStep?.uid, title: chatId ? undefined : pendingStep?.title }) });
+  pendingStep = null;
   if (!res.ok || !res.body) { apply(v, { type: "error", message: (await res.json()).error || "Couldn't ask" }); finish(v, "error"); setBusy(false); return; }
   await read(res, v);
 }
@@ -877,7 +1013,11 @@ const Music = (() => {
   function draw() {
     $("#m-on").textContent = pref.on ? "On" : "Off"; $("#m-on").classList.toggle("on", pref.on);
     $("#m-mute").textContent = pref.muted ? "Unmute" : "Mute"; $("#m-mute").hidden = !pref.on;
-    $("#m-frame").hidden = !(pref.on && player);
+    $("#m-next").hidden = !(pref.on && ready);
+    const title = ready ? player.getVideoData?.()?.title : "";
+    $("#m-title").hidden = !(pref.on && title);
+    $("#m-title").textContent = title ? `♪ ${title}` : "";
+    $("#m-title").classList.toggle("playing", ready && player.getPlayerState() === 1);
   }
   function load() {   // the YouTube player API, loaded the first time music is wanted
     loading = loading || new Promise(done => {
@@ -887,6 +1027,7 @@ const Music = (() => {
       const vars = { autoplay: 0, controls: 1, loop: 1, playsinline: 1, rel: 0 };
       if (src.list) Object.assign(vars, { list: src.list, listType: "playlist" }); else vars.playlist = src.id;  // loops one video
       player = new YT.Player("m-player", { videoId: src.id || undefined, playerVars: vars, events: {
+        onStateChange: () => draw(),
         onReady: () => { ready = true; player.setVolume(45); pref.muted ? player.mute() : player.unMute(); draw(); done(); },
         onError: () => { if (src.list && src.id) { src = { id: src.id }; player.loadPlaylist([src.id]); player.setLoop(true); } } } });
     }));
@@ -900,6 +1041,7 @@ const Music = (() => {
     if (ready && want && player.getPlayerState() !== 1) player.playVideo();
   }
   $("#m-on").onclick = () => { pref.on = !pref.on; save(); draw(); sync(want); };
+  $("#m-next").onclick = () => { if (ready) { player.nextVideo(); if (!want) setTimeout(() => player.pauseVideo(), 800); } };
   $("#m-mute").onclick = () => { pref.muted = !pref.muted; save(); if (ready) pref.muted ? player.mute() : player.unMute(); draw(); };
   fetch("/api/stats").then(r => r.json()).then(st => { src = st.music ? parse(st.music) : null; $("#music").hidden = !src; draw(); sync(want); });
   return { sync };
@@ -999,7 +1141,9 @@ const Timer = (() => {
   // a session started before the chat existed belongs to the chat its first question made
   const adopt = id => { if (!s.chat) { s.chat = id; s.course = course; save(); } refresh(); };
   draw();
-  return { refresh, adopt };
+  // a path step begins: start a focus session unless one is already running
+  function begin() { if (!s.endsAt && s.kind === "focus") start(); }
+  return { refresh, adopt, begin };
 })();
 
 // The end of a focus session is a good moment for retrieval: offer a two-minute blurt of what it covered.

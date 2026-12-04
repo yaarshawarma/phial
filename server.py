@@ -52,11 +52,14 @@ def db() -> sqlite3.Connection:
                                          note text, at real);
         create table if not exists blocks (uid text primary key, title text, course text, start real, end real,
                                            notes text, status text, marked real);
+        create table if not exists ticks (key text primary key, status text, marked real);
         create table if not exists pomodoros (id integer primary key, chat_id text, course text, kind text,
                                               minutes real, started real, ended real);
     """)
     if "confidence" not in {r[1] for r in conn.execute("pragma table_info(quiz)")}:
         conn.execute("alter table quiz add column confidence text")
+    if "block_uid" not in [r[1] for r in conn.execute("pragma table_info(chats)")]:
+        conn.execute("alter table chats add column block_uid text")  # the plan block a chat was started from
     return conn
 
 
@@ -236,6 +239,138 @@ def plan_lines(course: str) -> str:
             + ("Next blocks:\n" + "\n".join(ahead[:3]) + "\n" if ahead else ""))
 
 
+# ---------- the path: one research-backed order for the day, shared by Home, the plan, courses and chats ----------
+# design/research.md has the evidence. A course's phase comes from the days left to its final; each calendar block
+# gets the study method that fits its kind of work and that phase; the day opens with a short retrieval warm-up and
+# closes with a free-recall blurt. Chats started from a step stay linked to its block.
+METHODS = {
+    "pretest_teach": ("Pretest, then Teach me",
+                      "Three quick questions before any explanation (pretesting, g = 0.54), then one worked example "
+                      "that fades into your own attempt (worked examples, Salden et al. 2010).",
+                      "Pretest me on this block's topic, then teach me it: worked example, then faded, then on my own"),
+    "mixed": ("Mixed practice",
+              "Questions from across the block, unlabelled, so you pick the method yourself (interleaving: 38% to 61%, "
+              "Rohrer et al. 2019). Attempt first, hints only when stuck (Bastani et al. 2025).",
+              "Mixed practice on this block: one question at a time, real exam-style questions, I try first"),
+    "mock": ("Mock exam",
+             "A timed paper in the final's format, graded only at the end: practice testing is the strongest "
+             "technique there is (Dunlosky et al. 2013; Adesope et al. 2017).",
+             "Mock exam for this block, timed, graded at the end"),
+    "redo": ("Review misses",
+             "Redo what you got wrong from a blank page until it's right, and again on later days (successive "
+             "relearning: about a letter grade, Rawson et al. 2013).",
+             "Review: my due topics and this block's misses, one at a time until each is right"),
+    "blurt": ("Watch, then blurt",
+              "Right after new material, write all you remember with notes closed, then check it "
+              "(free recall is practice testing; rereading barely helps, Dunlosky et al. 2013).",
+              "Blurt: what this block covered"),
+    "review": ("Review due",
+               "Only what's due, by retrieval: misses and topics not yet secure, brought back on separate days "
+               "(successive relearning, Rawson et al. 2013). On exam day it's all you do, then sleep (Okano et al. 2019).",
+               "Review: my due topics"),
+}
+PHASES = [  # (most days left, name, what the phase is for)
+    (0, "Exam day", "review only: what's due, then rest"),
+    (2, "Exam-ready", "mock exams and misses; nothing new"),
+    (7, "Practise", "mixed practice and reviews across the whole course"),
+    (10 ** 6, "Learn", "pretest and worked examples for what's left, with reviews of what you've learned"),
+]
+
+
+def phase(course: str, on: datetime.datetime | None = None) -> dict:
+    """Where a course stands on a day (today by default), from the days left to its final."""
+    _, exam = course_rules(course)
+    on = on or datetime.datetime.now()
+    if not exam or exam < on:
+        return {"name": "Done", "why": "this final is written", "days": None}
+    days = (exam.date() - on.date()).days
+    name, why = next((n, w) for most, n, w in PHASES if days <= most)
+    return {"name": name, "why": why, "days": days}
+
+
+def block_method(title: str, course: str, start: float | None = None) -> str:
+    """The method for a block: from its heading (the words before the first colon), else from the course's phase
+    on the block's day."""
+    on = datetime.datetime.fromtimestamp(start) if start else None
+    ph = phase(course, on)["name"] if course else "Learn"
+    if ph == "Exam day": return "review"          # on the day: only what's due, then rest
+    rest = re.sub(r"^STUDY\s*·\s*", "", title, flags=re.I)
+    head = (rest.split("·", 1)[1] if "·" in rest else rest).split(":", 1)[0].upper()
+    if any(k in head for k in ("MARK", "REDO", "MISSES")): return "redo"
+    if any(k in head for k in ("TIMED", "MOCK", "PRACTICE FINAL", "PRACTICE MIDTERM", "PAST FINAL", "SAMPLE FINAL")):
+        return "mock"
+    if any(k in head for k in ("LEARN", "NOTES", "TOPICS", "RESTART")): return "pretest_teach"
+    if any(k in head for k in ("LECTURES", "WATCH", "RECORDED")): return "blurt"
+    if any(k in head for k in ("PRACTI", "PROBLEM", "EXERCISE", "MIXED", "SWEEP", "HOMEWORK", "EOC", "QUESTION",
+                               " SET", "THEORY", "CASE")):
+        return "mixed"
+    if any(k in head for k in ("REVIEW", "FINAL PREP", "FINAL PASS", "LIGHT", "SHEET")): return "review"
+    return {"Learn": "pretest_teach", "Practise": "mixed", "Exam-ready": "mixed"}.get(ph, "review")
+
+
+def path_for(day: datetime.date) -> list[dict]:
+    start = datetime.datetime.combine(day, datetime.time())
+    conn = db()
+    rows = conn.execute("select * from blocks where start >= ? and start < ? order by start",
+                        (start.timestamp(), start.timestamp() + 86400)).fetchall()
+    chats = {}
+    for c in conn.execute("select id, block_uid, title from chats where block_uid is not null order by updated desc"):
+        chats.setdefault(c["block_uid"], []).append({"id": c["id"], "title": c["title"]})
+    ticks = {r["key"]: r["status"] for r in conn.execute("select key, status from ticks")}
+    steps = []
+    # warm-up: the course with the most due, soonest final first; ticks itself once 3 answers are recorded today
+    due = sorted(((len(review(c)["due"]), phase(c)["days"] if phase(c)["days"] is not None else 999, c) for c in COURSES),
+                 key=lambda x: (-x[0], x[1]))
+    first = next((r["course"] for r in rows if r["course"]), None)
+    warm = next((c for n, _, c in due if n), first) or next(iter(COURSES), "")
+    key = f"warmup:{day.isoformat()}"
+    answered = conn.execute("select count(*) from quiz where at >= ? and at < ?",
+                            (start.timestamp(), start.timestamp() + 86400)).fetchone()[0]
+    when = (rows[0]["start"] - 900) if rows else start.timestamp() + 9 * 3600
+    steps.append({"key": key, "kind": "warmup", "course": warm, "start": when, "end": when + 600,
+                  "task": "Warm-up: 10 minutes of retrieval on what's due before anything new",
+                  "method": "review", "status": ticks.get(key) or ("done" if answered >= 3 else None)})
+    for r in rows:
+        steps.append({"key": r["uid"], "kind": "block", "course": r["course"], "start": r["start"], "end": r["end"],
+                      "task": r["title"], "notes": r["notes"], "method": block_method(r["title"], r["course"], r["start"]),
+                      "status": r["status"], "chats": chats.get(r["uid"], [])})
+    key = f"close:{day.isoformat()}"
+    when = max([r["end"] for r in rows] or [start.timestamp() + 21 * 3600])
+    steps.append({"key": key, "kind": "close", "course": rows[-1]["course"] if rows else warm, "start": when,
+                  "end": when + 300, "task": "Close the day: two minutes blurting what you studied today, then sleep",
+                  "method": "blurt", "status": ticks.get(key)})
+    for i, st in enumerate(steps):
+        label, why, send = METHODS[st["method"]]
+        st.update(n=i + 1, label=label, why=why, send=send)
+    now = time.time()
+    open_steps = [st for st in steps if not st["status"]]
+    current = next((st for st in open_steps if st["end"] > now), open_steps[0] if open_steps else None)
+    if current:
+        current["current"] = True
+    return steps
+
+
+def step_prompt(block_uid: str | None) -> str:
+    if not block_uid:
+        return ""
+    r = db().execute("select * from blocks where uid = ?", (block_uid,)).fetchone()
+    if not r:
+        return ""
+    label, why, _ = METHODS[block_method(r["title"], r["course"], r["start"])]
+    ph = phase(r["course"], datetime.datetime.fromtimestamp(r["start"])) if r["course"] else {"name": "", "why": ""}
+    t0, t1 = datetime.datetime.fromtimestamp(r["start"]), datetime.datetime.fromtimestamp(r["end"])
+    done = re.search(r"DONE:\s*(.+)$", r["title"])
+    return (f"\n# This chat is a step on {NAME}'s study path\n"
+            f"Plan block {t0:%a %b %d %H:%M}-{t1:%H:%M} ({int((r['end'] - r['start']) / 60)} min): {r['title']}\n"
+            + (f"Notes: {r['notes']}\n" if r["notes"] else "")
+            + f"Phase: {ph['name']} ({ph['why']}).\nMethod for this step: {label}. Why: {why}\n"
+            f"Run the block with that method, using the files the block names. "
+            + (f"Its finish line: {done.group(1)}. " if done else "")
+            + "When they reach the finish line, say so in one line and tell them to tick the block done "
+              "(the ✓ Done button above the chat); if time runs out first, say what's left so they can tick it missed "
+              "and it comes back in their reviews.\n")
+
+
 # ---------- the prompt, in layers: rules, then the course, then where the student stands ----------
 def rules_text(course: str) -> str:
     """rules/<course>.md: the final's date (an `exam:` line), format and traps. See rules/examples/."""
@@ -274,11 +409,11 @@ def prompt(course: str) -> str:
             f"Calibration (right when sure/unsure/guessing): {cal_text}\n" + plan_lines(course))
 
 
-def options(course: str, resume: str | None) -> ClaudeAgentOptions:
+def options(course: str, resume: str | None, block_uid: str | None = None) -> ClaudeAgentOptions:
     check, hook = guard_for(course)
     return ClaudeAgentOptions(
         cwd=str(ROOT), setting_sources=[], env=AGENT_ENV,
-        system_prompt={"type": "preset", "preset": "claude_code", "append": prompt(course)},
+        system_prompt={"type": "preset", "preset": "claude_code", "append": prompt(course) + step_prompt(block_uid)},
         tools=["Read", "Grep", "Glob"], allowed_tools=["mcp__study__record_quiz"],
         mcp_servers={"study": quiz_server(course)}, strict_mcp_config=True,
         permission_mode="default", can_use_tool=check, hooks={"PreToolUse": [HookMatcher(hooks=[hook])]},
@@ -335,11 +470,11 @@ async def answer(chat: dict, run: Run, question: str):
     try:
         client = AGENTS.get(chat["id"])
         if client is None:
-            client = ClaudeSDKClient(options(chat["course"], chat["session_id"]))
+            client = ClaudeSDKClient(options(chat["course"], chat["session_id"], chat.get("block_uid")))
             try:
                 await client.connect()
             except Exception:  # a session that can't be resumed: start fresh, the history still shows
-                client = ClaudeSDKClient(options(chat["course"], None))
+                client = ClaudeSDKClient(options(chat["course"], None, chat.get("block_uid")))
                 await client.connect()
             AGENTS[chat["id"]] = client
         await client.query(question)
@@ -458,9 +593,10 @@ async def ask(request: Request):
         if body.get("course") not in COURSES:
             return JSONResponse({"error": "pick a course"}, 400)
         current = {"id": uuid.uuid4().hex[:12], "course": body["course"], "session_id": None,
-                   "title": question[:60] or "New chat"}
-        conn.execute("insert into chats values (?, ?, ?, null, ?, ?)",
-                     (current["id"], current["course"], current["title"], time.time(), time.time()))
+                   "title": (body.get("title") or question)[:60] or "New chat", "block_uid": body.get("block_uid")}
+        conn.execute("insert into chats (id, course, title, session_id, created, updated, block_uid) "
+                     "values (?, ?, ?, null, ?, ?, ?)", (current["id"], current["course"], current["title"],
+                                                         time.time(), time.time(), current["block_uid"]))
     if not question:
         return JSONResponse({"error": "ask something"}, 400)
     if current["id"] in RUNS:
@@ -542,8 +678,16 @@ async def plan(request: Request):
     sync_soon()
     rows = db().execute("select * from blocks where start < ? and end > ? order by start",
                         (float(q.get("to", 9e12)), float(q.get("from", 0)))).fetchall()
+    chats = {}
+    for c in db().execute("select id, block_uid, title from chats where block_uid is not null order by updated desc"):
+        chats.setdefault(c["block_uid"], []).append({"id": c["id"], "title": c["title"]})
+    out = []
+    for r in rows:
+        m = block_method(r["title"], r["course"], r["start"])
+        out.append({**dict(r), "method": m, "label": METHODS[m][0], "why": METHODS[m][1], "send": METHODS[m][2],
+                    "chats": chats.get(r["uid"], [])})
     return JSONResponse({"calendar": CALENDAR, "synced": plan_state["synced"], "error": plan_state["error"],
-                         "blocks": [dict(r) for r in rows]})
+                         "blocks": out, "phases": {c: phase(c) for c in COURSES}})
 
 
 async def plan_sync(_):
@@ -555,6 +699,24 @@ async def plan_mark(request: Request):
     status = body.get("status") if body.get("status") in ("done", "missed") else None
     conn = db()
     conn.execute("update blocks set status = ?, marked = ? where uid = ?", (status, time.time(), body.get("uid")))
+    conn.commit()
+    return JSONResponse({"ok": True, "status": status})
+
+
+async def path(request: Request):
+    day = request.query_params.get("day")
+    day = datetime.date.fromisoformat(day) if day else datetime.date.today()
+    sync_soon()
+    return JSONResponse({"day": day.isoformat(), "steps": path_for(day),
+                         "phases": {c: phase(c) for c in COURSES}, "calendar": CALENDAR})
+
+
+async def tick(request: Request):  # warm-up and close-the-day steps (calendar blocks use /api/plan/mark)
+    body = await request.json()
+    status = body.get("status") if body.get("status") in ("done", "missed") else None
+    conn = db()
+    conn.execute("insert into ticks values (?, ?, ?) on conflict(key) do update set status = excluded.status, "
+                 "marked = excluded.marked", (body.get("key"), status, time.time()))
     conn.commit()
     return JSONResponse({"ok": True, "status": status})
 
@@ -571,7 +733,8 @@ async def lifespan(_app):
 app = Starlette(routes=[
     Route("/", page), Route("/c/{id}", page), Route("/course/{code}", page), Route("/plan", page),
     Route("/api/plan", plan), Route("/api/plan/sync", plan_sync, methods=["POST"]),
-    Route("/api/plan/mark", plan_mark, methods=["POST"]),
+    Route("/api/plan/mark", plan_mark, methods=["POST"]), Route("/api/path", path),
+    Route("/api/path/tick", tick, methods=["POST"]),
     Route("/api/courses", courses), Route("/api/chats", chats), Route("/api/chats/{id}", chat),
     Route("/api/chats/{id}", delete_chat, methods=["DELETE"]),
     Route("/api/ask", ask, methods=["POST"]), Route("/api/chats/{id}/live", live),

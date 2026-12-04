@@ -104,6 +104,21 @@ semester-long study, sleep in the week and month before an exam predicted grades
 **Phial:** late at night, or the night before a final, the tutor says plainly that sleep will do more than another
 hour, and offers a short recall session instead of new material.
 
+## 12. The path: putting it in order
+The findings above are about *what* to do; the path is *when*. Each day runs in one order, shown on Home, in the
+week view, on each course page and above any chat started from a step:
+1. **Warm-up (10 min):** retrieval on what's due, before anything new (sections 1–2). It ticks itself once three
+   answers are recorded.
+2. **Each planned block, with the method that fits it:** learning blocks get a pretest and then faded worked examples
+   (sections 6–7); practice blocks get interleaved, unlabelled questions (4); timed blocks are mock exams graded at the
+   end (1, 9); marking blocks redo misses until right (2); lecture blocks end in a blurt (9). Attempt first throughout (5).
+3. **Close the day (2 min):** a blurt of what you studied, then sleep (9, 11).
+
+A course's **phase** follows the time left to its final, so the method shifts as the exam nears (sections 3 and 11):
+more than a week out, **Learn** (pretest, worked examples, reviews); 3–7 days, **Practise** (mixed practice and
+reviews); 1–2 days, **Exam-ready** (mock exams and misses, nothing new); exam day, **review only**. Ticking a step done or
+missed is how the tutor knows what you're behind on: unticked past steps are brought into practice.
+
 ## Left out, and why
 - Highlighting, rereading, summary-making: low utility (section 1).
 - Learning-styles matching: no good evidence that it works, so not offered.
