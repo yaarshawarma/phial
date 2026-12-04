@@ -24,7 +24,8 @@ repeating classes and shifts included, through a small EventKit helper in the Ma
 before whatever builds on it (the course's next mock, or a later block on the same chapter), with new material kept
 out of the last two days. It stays whole if it fits, else it's split across days, joined to a related block of
 the same course (lengthened if there's room), or shortened. Each move says why and can be undone; ticking the original
-done later undoes it. `study_hours` and `max_study_hours_per_day` in `config.json` set the limits. Calendar stays where you plan; Phial
+done later undoes it. `study_hours`, `max_study_hours_per_day` and `shortest_catch_up_minutes` (45 by default; below that, a block
+with no room left gets short sessions on up to three days) in `config.json` set the limits. Calendar stays where you plan; Phial
 re-reads it every ten minutes or when you press Sync (the first time, macOS asks to let Phial read Calendar).
 
 ## Set up

@@ -23,8 +23,8 @@ from starlette.responses import FileResponse, JSONResponse, Response, StreamingR
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
-from config import (ABOUT, CALENDAR, COURSES, COURSES_ROOT, DAY_CAP, IGNORE_CALENDARS, MUSIC, NAME, STARTERS,
-                    STUDY_HOURS)
+from config import (ABOUT, CALENDAR, COURSES, COURSES_ROOT, DAY_CAP, IGNORE_CALENDARS, MUSIC, NAME, SHORTEST,
+                    STARTERS, STUDY_HOURS)
 
 ROOT = pathlib.Path(__file__).resolve().parent
 LIBRARY = ROOT / "library"
@@ -252,7 +252,8 @@ def plan_lines(course: str) -> str:
 #   * as soon as possible, since an early catch-up leaves room to review it again on a later day (spacing), while
 #     avoiding late nights and a third block of the same course in one day (interleaving, sleep);
 #   * at full length if it fits, else shorter (two thirds, then 45 minutes), else folded into the nearest suitable
-#     block of the same course, which is lengthened if there is room after it.
+#     block of the same course, which is lengthened if there is room after it; last, if `shortest_catch_up_minutes`
+#     allows it, short sessions on up to three days.
 # Every move can be undone, and ticking the original done afterwards undoes it.
 HELPER = pathlib.Path(os.environ.get("PHIAL_CALENDAR_HELPER",
                                      pathlib.Path.home() / "Applications/Phial.app/Contents/MacOS/phial-calendar"))
@@ -407,9 +408,10 @@ async def reschedule(uid: str, dry: bool = False) -> dict:
         slots = free_slots(busy, start_from, limit, length, load, same)
         return [slots[0]] if slots else None
 
-    def split(limit, total):
-        """Two or three sessions of 45–90 min on different days if possible (spacing), adding up to `total`."""
-        for chunk in (90 * 60, 60 * 60, 45 * 60):
+    def split(limit, total, partial=False):
+        """Two or three sessions of 45–90 min on different days if possible (spacing), adding up to `total`. partial:
+        the last resort, the shortest sessions allowed on up to three days, covering as much as they can."""
+        for chunk in ((SHORTEST * 60,) if partial else (90 * 60, 60 * 60, 45 * 60)):
             picked, days, extra = [], set(), dict(load)
             for s0, e0 in free_slots(busy, start_from, limit, chunk, extra, same):
                 day = datetime.datetime.fromtimestamp(s0).date()
@@ -418,7 +420,7 @@ async def reschedule(uid: str, dry: bool = False) -> dict:
                 picked.append((s0, e0)); days.add(day)
                 if sum(e - s for s, e in picked) >= total or len(picked) == 3:
                     break
-            if len(picked) >= 2 and sum(e - s for s, e in picked) >= total * 0.95:
+            if picked and (partial or len(picked) >= 2 and sum(e - s for s, e in picked) >= total * 0.95):
                 return sorted(picked)
         return None
 
@@ -448,7 +450,7 @@ async def reschedule(uid: str, dry: bool = False) -> dict:
             same += [b for b in pool if b not in same][:3]
         return next((b for b in same if room_after(b)), None)  # joining unrelated work only if it can grow to fit
 
-    two_thirds = max(45 * 60, round(full * 2 / 3 / Q) * Q)
+    two_thirds = max(SHORTEST * 60, round(full * 2 / 3 / Q) * Q)
     if mine_family == "mock":  # a timed paper stays whole if it can, else a half paper, never split or joined
         plans = [("new", preferred, why, lambda: single(preferred, full)),
                  ("new", hard, "before the final", lambda: single(hard, full)),
@@ -466,6 +468,7 @@ async def reschedule(uid: str, dry: bool = False) -> dict:
             ("shorter", hard, "before the final", lambda: single(hard, two_thirds) if two_thirds < full else None),
             ("combined", hard, "before the final", lambda: related(hard, strict=False)),
             ("shorter", hard, "before the final", lambda: single(hard, 45 * 60) if full > 45 * 60 else None),
+            ("split", hard, "before the final", lambda: split(hard, full, partial=True) if SHORTEST < 45 else None),
         ]
     for kind, limit, reason, find in plans:
         found = find()

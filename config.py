@@ -14,5 +14,6 @@ MUSIC = CONFIG.get("music", "")                       # a YouTube video or playl
 CALENDAR = CONFIG.get("calendar", "")                 # an Apple Calendar of study blocks to show and check off
 STUDY_HOURS = CONFIG.get("study_hours", [8, 23])     # when a missed block may be moved to (start hour, end hour)
 DAY_CAP = CONFIG.get("max_study_hours_per_day", 10)  # no day gets more study than this from moves
+SHORTEST = CONFIG.get("shortest_catch_up_minutes", 45)  # a moved block is never cut into sessions shorter than this
 IGNORE_CALENDARS = set(CONFIG.get("ignore_calendars", ["Birthdays", "Canadian Holidays", "US Holidays", "Holidays",
                                                        "Siri Suggestions", "Scheduled Reminders"]))
