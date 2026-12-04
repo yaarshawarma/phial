@@ -1,0 +1,11 @@
+# your data: course text copies, chats and quiz history
+library/
+data/
+__pycache__/
+.DS_Store
+# your setup: name, course folders, per-course rules and study notes (see config.example.json, rules/examples/)
+config.json
+rules/*.md
+!rules/tutor.md
+notes/
+design/mockups.html

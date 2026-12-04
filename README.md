@@ -1,0 +1,48 @@
+# Phial
+
+An exam tutor over your own course files. It runs on your Mac, uses your Claude subscription through the
+Claude Agent SDK (no API key, nothing billed per use), and reads only the course you're studying: slides, notes,
+past exams. Answers come with the steps it took and sources you can click, opening the PDF at the page.
+
+It is built around what the research says works for exams (see [design/research.md](design/research.md)):
+retrieval practice instead of rereading, a review schedule that brings topics back over separate days until they
+are secure, mixed quizzes, confidence ratings, attempt-first hints, and timed mock exams. A focus timer ends each
+session with a two-minute recall.
+
+## Set up
+You need macOS, [uv](https://docs.astral.sh/uv/) and a signed-in [Claude Code](https://claude.com/claude-code)
+(Phial uses its login).
+
+1. Copy `config.example.json` to `config.json` and fill in your name, the folder that holds your courses, and each
+   course's subfolder and suggested questions.
+2. Add a rules file per course in `rules/` (see [rules/examples](rules/examples)): exam date, format, coverage, traps.
+3. Copy the course files to text and start the server:
+
+```bash
+uv run index.py      # reads PDF, Word, PowerPoint, Excel and Markdown into library/; re-run after adding files
+uv run server.py     # http://localhost:8790
+```
+
+Don't set `ANTHROPIC_API_KEY`: Phial refuses to start if it is set, so it always uses your subscription.
+`PHIAL_PORT`, `PHIAL_MODEL` and `PHIAL_EFFORT` change the port, model and effort.
+
+## The Mac app
+`mac/build.sh` builds `~/Applications/Phial.app` (`--dock` also pins it to the Dock). The app starts the server,
+restarts it if it stops, shows the timer on its Dock icon and stops the server when you quit. It needs only the
+Command Line Tools' `swiftc`, not Xcode.
+
+## What's where
+| Path | What it is |
+|---|---|
+| `config.py`, `config.example.json` | Your name, course folders and suggested questions (`config.json` stays off git). |
+| `index.py` | Copies each course folder into `library/<course>/` as text with page and slide markers, plus a `CATALOG.md` of every file. Scans and photos are listed so the tutor opens the originals. Notes in `notes/<course>/` are copied in too. |
+| `rules/tutor.md` | How the tutor teaches, grades, cites sources and runs each study mode. |
+| `rules/<course>.md` | Each final's date, format and coverage (yours stay off git; see `rules/examples/`). |
+| `server.py` | The web server and the agent: the prompt in layers (tutor rules, course rules, review schedule), a guard so it reads only that course's files, a `record_quiz` tool, and answers kept as replayable event logs in `data/phial.db`. |
+| `web/` | The page: home, course and chat views, the focus timer, maths with KaTeX. Fonts and libraries are in `web/vendor/`, so it works offline. |
+| `mac/` | The Dock app (`Phial.swift`), its icon (`icon.swift`) and `build.sh`. |
+| `design/` | The "Lantern Deep" design system and the research summary. |
+
+## Licences
+KaTeX and marked (MIT), and Cinzel, Crimson Pro and JetBrains Mono (SIL Open Font License) are included in
+`web/vendor/` under their own licences.

@@ -1,0 +1,12 @@
+"""Your setup, read from config.json (kept off git), or config.example.json until you make one:
+your name, where your course folders live, and each course's folder and suggested questions."""
+import json, pathlib
+
+ROOT = pathlib.Path(__file__).resolve().parent
+_file = ROOT / "config.json" if (ROOT / "config.json").exists() else ROOT / "config.example.json"
+CONFIG = json.loads(_file.read_text())
+NAME = CONFIG.get("name") or "the student"
+ABOUT = CONFIG.get("about", "")                       # e.g. "Fall 2026 finals, 2nd-year economics"
+COURSES_ROOT = pathlib.Path(CONFIG["folder"]).expanduser()
+COURSES = {code: c["folder"] for code, c in CONFIG["courses"].items()}      # short name -> folder in COURSES_ROOT
+STARTERS = {code: c.get("starters", []) for code, c in CONFIG["courses"].items()}

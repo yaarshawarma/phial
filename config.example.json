@@ -1,0 +1,21 @@
+{
+  "name": "Sam",
+  "about": "Winter finals, first-year science",
+  "folder": "~/Documents/Finals",
+  "courses": {
+    "BIOL 1000": {
+      "folder": "BIOL 1000 Cell Biology",
+      "starters": [
+        "Quiz me on the stages of mitosis",
+        "Explain the electron transport chain step by step"
+      ]
+    },
+    "MATH 1010": {
+      "folder": "MATH 1010 Calculus I",
+      "starters": [
+        "Work through a related-rates question from the practice exam",
+        "Quiz me on limits"
+      ]
+    }
+  }
+}

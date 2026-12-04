@@ -1,0 +1,772 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phial</title>
+<!-- Look: "Lantern Deep", design/design.md. Change tokens there first, then here. -->
+<!-- everything the page needs is in web/vendor, so it works offline -->
+<link rel="stylesheet" href="/vendor/fonts/fonts.css">
+<link rel="stylesheet" href="/vendor/katex/katex.min.css">
+<script src="/vendor/marked.min.js"></script>
+<script src="/vendor/katex/katex.min.js"></script>
+<style>
+:root { --abyss:#07090d; --deep:#0c1118; --mist:rgba(42,66,86,.55); --ink:#ece8dc; --ash:#a3a9ae; --dim:#6f767c; --shade:rgba(232,228,216,.14);
+        --spirit:#a9d6e5; --spirit-dim:rgba(169,214,229,.3); --ember:#d9a066; --blight:#c4685e;
+        --cap:"Cinzel", "Trajan Pro", serif; --serif:"Crimson Pro", "Iowan Old Style", Georgia, serif;
+        --mono:"JetBrains Mono", Menlo, monospace; }
+* { box-sizing:border-box; }
+html { color-scheme:dark; }
+body { margin:0; height:100vh; display:grid; grid-template-columns:288px 1fr; overflow:hidden;
+       font:17px/1.6 var(--serif); color:var(--ink); background:var(--abyss); -webkit-font-smoothing:antialiased; }
+::selection { background:var(--spirit-dim); }
+a { color:inherit; text-decoration:none; }
+button { font:inherit; color:inherit; letter-spacing:inherit; text-transform:inherit; background:none; border:0; padding:0; cursor:pointer; text-align:inherit; }
+button:focus-visible, a:focus-visible { outline:1px solid var(--spirit-dim); outline-offset:3px; }
+.cap { font-family:var(--cap); text-transform:uppercase; letter-spacing:.16em; }
+.label { font:600 11.5px var(--cap); text-transform:uppercase; letter-spacing:.2em; color:var(--dim); }
+.flour { display:block; color:var(--ink); opacity:.75; }
+.flour.center { margin:0 auto; }
+/* a quiet text button in engraved caps; .go is the one lit action on a screen */
+.act { font:12.5px var(--cap); text-transform:uppercase; letter-spacing:.16em; color:var(--ash); padding:6px 0; transition:color .2s; white-space:nowrap; }
+.act:hover { color:var(--ink); }
+.act.go { color:var(--spirit); }
+.act.go::after { content:" ❯"; font-family:var(--serif); letter-spacing:0; }
+.act.go:hover { color:#d4eef6; }
+
+/* ---------- sidebar: home, courses, chats; the focus timer pinned at the bottom ---------- */
+aside { position:relative; z-index:2; display:flex; flex-direction:column; min-height:0; border-right:1px solid var(--shade);
+        background:linear-gradient(180deg, var(--deep), var(--abyss) 80%); }
+.nav { flex:1; overflow-y:auto; padding:22px 18px 14px; scrollbar-width:none; }
+.nav::-webkit-scrollbar { display:none; }
+.brand { display:flex; align-items:center; gap:10px; padding:0 6px 18px; font:600 16px var(--cap); letter-spacing:.22em; text-transform:uppercase; }
+.brand svg { width:22px; height:24px; }
+.row { display:block; width:100%; padding:7px 10px; position:relative; color:var(--ash); transition:color .15s, background .15s; }
+.row:hover { color:var(--ink); background:rgba(232,228,216,.035); }
+.row.on { color:var(--ink); background:rgba(169,214,229,.06); }
+.row.on::before { content:""; position:absolute; left:0; top:9px; bottom:9px; width:1px; background:var(--spirit); }
+.row.home { font:13px var(--cap); letter-spacing:.18em; text-transform:uppercase; }
+.sec { display:flex; justify-content:space-between; align-items:baseline; padding:20px 10px 6px; }
+.sec .act { padding:0; font-size:11px; }
+.course .top { display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
+.course .code { font:13.5px var(--cap); letter-spacing:.12em; }
+.course .d { font-size:14px; color:var(--spirit); white-space:nowrap; }
+.course .d.soon { color:var(--ember); }
+.course .d.past { color:var(--dim); }
+.course .nm { font-size:14px; line-height:1.3; color:var(--dim); margin-top:1px; }
+.course.on .nm { color:var(--ash); }
+.chat { display:flex; gap:10px; align-items:baseline; font-size:15px; line-height:1.35; padding:6px 10px; }
+.chat .t { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.chat .c { font:10.5px var(--cap); letter-spacing:.1em; color:var(--dim); white-space:nowrap; }
+.none { color:var(--dim); font-style:italic; font-size:14.5px; padding:4px 10px; }
+#more { font-size:14px; color:var(--dim); padding:4px 10px; font-style:italic; }
+#more:hover { color:var(--ink); }
+
+.timer { border-top:1px solid var(--shade); padding:14px 18px 16px; display:grid; grid-template-columns:62px 1fr; gap:4px 14px; align-items:center;
+         background:rgba(7,9,13,.6); }
+#vessel { width:62px; height:64px; display:block; overflow:visible; grid-row:span 2; }
+#vessel .liquid { fill:var(--spirit); transition:y 1s linear, opacity .6s; }
+#vessel .wave { transition:transform 1s linear; }
+body.running #vessel .liquid { filter:drop-shadow(0 0 5px rgba(169,214,229,.4)); }
+body.running #vessel .wave path { animation:sway 6s ease-in-out infinite alternate; }
+body.resting #vessel .liquid { opacity:.42; }
+.tline { display:flex; align-items:baseline; gap:10px; }
+#clock { font:22px var(--cap); letter-spacing:.08em; font-variant-numeric:tabular-nums; }
+#phase { font-size:13.5px; color:var(--ash); font-style:italic; }
+.controls { display:flex; gap:14px; align-items:baseline; }
+.controls .act { font-size:11.5px; padding:2px 0; }
+#t-go { color:var(--spirit); }
+.tfoot { grid-column:1 / -1; display:flex; justify-content:space-between; align-items:baseline; margin-top:6px; font-size:13.5px; color:var(--dim); }
+#seals { color:var(--spirit); font-size:11px; letter-spacing:6px; }
+#seals i { font-style:normal; opacity:.28; } #seals i.on { opacity:1; }
+.lengths button { color:var(--ash); border-bottom:1px dotted var(--shade); }
+.lengths button:hover { color:var(--ink); }
+
+/* ---------- main hall ---------- */
+main { position:relative; display:flex; flex-direction:column; height:100vh; min-width:0;
+       background:radial-gradient(ellipse 70% 45% at 55% -8%, var(--mist), transparent 70%),
+                  radial-gradient(ellipse 120% 90% at 50% 50%, transparent 55%, rgba(0,0,0,.5)); }
+.dust { position:absolute; inset:0; pointer-events:none; overflow:hidden; z-index:0; }
+.dust span { position:absolute; border-radius:50%; background:var(--ink); opacity:0; animation:drift linear infinite; }
+.dust span.cold { background:var(--spirit); }
+.bar { position:relative; z-index:1; display:flex; justify-content:space-between; align-items:center; gap:20px; padding:14px 40px; border-bottom:1px solid var(--shade); min-height:52px; }
+.crumbs { display:flex; align-items:baseline; gap:10px; min-width:0; font-size:15px; color:var(--dim); }
+.crumbs a { color:var(--ash); } .crumbs a:hover { color:var(--ink); }
+.crumbs .sep { font-size:9px; color:var(--dim); }
+.crumbs .here { color:var(--ink); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.crumbs .code { font:13px var(--cap); letter-spacing:.12em; }
+.bar .acts { display:flex; gap:22px; }
+#log { position:relative; z-index:1; flex:1; overflow-y:auto; padding:34px 48px 48px; scrollbar-width:thin; scrollbar-color:var(--shade) transparent; }
+.col { max-width:740px; margin:0 auto; }
+
+/* home */
+.hello { text-align:center; margin-bottom:36px; }
+.hello h1 { font:600 20px var(--cap); letter-spacing:.24em; text-transform:uppercase; margin:12px 0 4px; }
+.hello .date { color:var(--ash); font-style:italic; }
+.next { text-align:center; padding:26px 0 30px; border-top:1px solid var(--shade); border-bottom:1px solid var(--shade); position:relative; }
+.next::before, .next::after { content:""; position:absolute; left:50%; width:7px; height:7px; margin-left:-4px; transform:rotate(45deg); background:var(--abyss); border:1px solid var(--shade); }
+.next::before { top:-4px; } .next::after { bottom:-4px; }
+.next .count { font:600 54px/1 var(--cap); letter-spacing:.04em; color:var(--spirit); margin:12px 0 2px; }
+.next .unit { font-size:15px; color:var(--ash); font-style:italic; }
+.next h2 { font:600 17px var(--cap); letter-spacing:.14em; text-transform:uppercase; margin:18px 0 2px; }
+.next .when { color:var(--ash); }
+.next .fmt { color:var(--dim); font-size:15px; max-width:520px; margin:6px auto 0; }
+.next .acts { display:flex; gap:28px; justify-content:center; margin-top:18px; }
+.stats { display:flex; justify-content:center; gap:44px; margin:28px 0 8px; text-align:center; }
+.stats b { display:block; font:600 22px var(--cap); color:var(--ink); }
+.stats span { font-size:14px; color:var(--dim); font-style:italic; }
+h3.head { font:600 12px var(--cap); letter-spacing:.22em; text-transform:uppercase; color:var(--ash); margin:40px 0 10px; display:flex; align-items:center; gap:14px; }
+h3.head::after { content:""; flex:1; height:1px; background:var(--shade); }
+/* the road: one hairline running down, a diamond at each final */
+.road { position:relative; }
+.road::before { content:""; position:absolute; left:84px; top:14px; bottom:14px; width:1px; background:var(--shade); }
+.stop { display:grid; grid-template-columns:70px 1fr auto; gap:0 30px; width:100%; padding:14px 0; position:relative; transition:background .15s; }
+.stop:hover { background:rgba(232,228,216,.03); }
+.stop::before { content:""; position:absolute; left:81px; top:23px; width:7px; height:7px; transform:rotate(45deg); background:var(--abyss); border:1px solid var(--ash); }
+.stop.first::before { background:var(--spirit); border-color:var(--spirit); }
+.stop.past { opacity:.45; }
+.stop .dt { text-align:right; }
+.stop .dt b { display:block; font:600 14px var(--cap); letter-spacing:.12em; }
+.stop .dt span { font-size:13.5px; color:var(--dim); }
+.stop .what .code { font:14px var(--cap); letter-spacing:.12em; }
+.stop .what .nm { color:var(--ash); }
+.stop .what .fmt { font-size:14.5px; color:var(--dim); line-height:1.4; margin-top:2px; }
+.stop .what .weak { font-size:14px; color:var(--ember); font-style:italic; margin-top:3px; }
+.stop .left { text-align:right; font-size:15px; color:var(--spirit); white-space:nowrap; padding-top:1px; }
+.stop .left.soon { color:var(--ember); }
+.stop .left small { display:block; font-size:13px; color:var(--dim); font-style:italic; }
+.recent .chat { padding:9px 0; border-bottom:1px solid rgba(232,228,216,.06); color:var(--ash); width:100%; }
+.recent .chat:hover { color:var(--ink); }
+.recent .chat .c { font-size:11px; }
+
+/* course */
+.ctitle { text-align:center; margin-bottom:10px; }
+.ctitle h1 { font:600 17px var(--cap); letter-spacing:.24em; text-transform:uppercase; margin:12px 0 4px; }
+.ctitle .when { color:var(--ash); }
+.ctitle .when b { color:var(--spirit); font-weight:500; } .ctitle .when b.soon { color:var(--ember); }
+.ctitle .fmt { color:var(--dim); font-size:15px; max-width:560px; margin:4px auto 0; }
+.ctitle .weak { color:var(--ember); font-style:italic; font-size:15px; margin-top:6px; }
+.starters button { display:flex; gap:14px; width:100%; padding:11px 4px; border-bottom:1px solid rgba(232,228,216,.06); color:var(--ash); transition:color .15s; }
+.starters button::before { content:"❯"; color:var(--dim); font-size:13px; padding-top:3px; transition:color .15s; }
+.starters button:hover { color:var(--ink); }
+.starters button:hover::before { color:var(--spirit); }
+
+.modes { margin-top:4px; }
+.mode { display:grid; grid-template-columns:150px 1fr auto; gap:18px; width:100%; padding:12px 4px; border-bottom:1px solid rgba(232,228,216,.06); align-items:baseline; transition:background .15s; }
+.mode:hover { background:rgba(232,228,216,.03); }
+.mode .nm { font:13px var(--cap); letter-spacing:.14em; text-transform:uppercase; color:var(--ink); }
+.mode .why { font-size:15px; color:var(--dim); line-height:1.4; }
+.mode .why i { color:var(--ash); font-style:normal; }
+.mode .n { font-size:14px; color:var(--spirit); white-space:nowrap; }
+.mode .n.hot { color:var(--ember); }
+.mode:hover .nm { color:var(--spirit); }
+.plan .item { display:grid; grid-template-columns:1fr auto; gap:16px; width:100%; padding:11px 0; border-bottom:1px solid rgba(232,228,216,.06); align-items:baseline; }
+.plan .item .code { font:13.5px var(--cap); letter-spacing:.12em; }
+.plan .item .why { color:var(--dim); font-size:15px; }
+.plan .item .why b { color:var(--ember); font-weight:500; }
+.plan .item:hover .act { color:var(--ink); }
+.note { margin:22px auto 0; max-width:560px; text-align:center; color:var(--ash); font-style:italic; font-size:15.5px; border-top:1px solid var(--shade); border-bottom:1px solid var(--shade); padding:12px 10px; }
+.note b { color:var(--ember); font-weight:500; font-style:normal; }
+.course .d small { color:var(--ember); font-size:12.5px; margin-left:6px; }
+/* how sure: shown when the tutor is waiting for an answer */
+.conf { max-width:740px; margin:0 auto 6px; display:flex; gap:18px; align-items:baseline; font-size:14.5px; color:var(--dim); font-style:italic; }
+.conf[hidden] { display:none; }
+.conf button { font:11.5px var(--cap); letter-spacing:.14em; text-transform:uppercase; color:var(--ash); font-style:normal; padding:2px 0; border-bottom:1px solid transparent; }
+.conf button:hover { color:var(--ink); }
+.conf button.on { color:var(--spirit); border-bottom-color:var(--spirit); }
+.banner { margin:26px 0 6px; padding:14px 0; border-top:1px solid var(--spirit-dim); border-bottom:1px solid var(--spirit-dim); display:flex; justify-content:space-between; align-items:baseline; gap:18px; color:var(--ash); font-style:italic; }
+
+/* chat */
+.turn { margin-top:8px; }
+.q { margin:30px 0 10px auto; width:fit-content; max-width:80%; color:var(--ash); font-style:italic; white-space:pre-wrap;
+     border-left:1px solid var(--spirit-dim); padding-left:16px; }
+details.trace { color:var(--dim); font-size:14.5px; margin:4px 0 12px; }
+details.trace summary { cursor:pointer; list-style:none; }
+details.trace summary:hover { color:var(--ash); }
+details.trace summary::-webkit-details-marker { display:none; }
+details.trace summary::before { content:"◆"; font-size:8px; vertical-align:2px; margin-right:8px; color:var(--spirit); opacity:.6; }
+body.busy .turn:last-child details.trace summary::before { animation:breathe 1.8s ease-in-out infinite; }
+details.trace ol { margin:8px 0 0; padding-left:26px; }
+details.trace li.err { color:var(--blight); }
+.thinking { font-style:italic; white-space:pre-wrap; max-height:200px; overflow:auto; border-left:1px solid var(--shade); padding-left:12px; margin:8px 0; }
+.answer { line-height:1.65; }
+.answer h1,.answer h2,.answer h3 { font:600 13.5px var(--cap); letter-spacing:.18em; text-transform:uppercase; margin:26px 0 8px; }
+.answer h3 { font-size:12.5px; color:var(--ash); }
+.answer p { margin:0 0 14px; }
+.answer strong { font-weight:600; color:#f6f2e6; }
+.answer a { color:var(--spirit); }
+.answer ul, .answer ol { padding-left:24px; }
+.answer li::marker { color:var(--spirit); }
+.answer hr { border:0; height:12px; margin:22px 0; background:center/180px 12px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 12'%3E%3Cpath d='M0 6h80M100 6h80' stroke='%23e8e4d8' stroke-opacity='.3'/%3E%3Cpath d='M90 1l5 5-5 5-5-5z' fill='%23e8e4d8' fill-opacity='.5'/%3E%3C/svg%3E"); }
+.answer table { border-collapse:collapse; margin:14px 0; font-size:15.5px; }
+.answer td,.answer th { border-bottom:1px solid var(--shade); padding:6px 12px; text-align:left; }
+.answer th { font:600 11px var(--cap); letter-spacing:.14em; text-transform:uppercase; color:var(--ash); }
+.answer code { font:13px var(--mono); color:var(--spirit); }
+.answer pre { font:13px var(--mono); border-left:1px solid var(--shade); padding:4px 0 4px 14px; overflow:auto; }
+.answer blockquote { border-left:1px solid var(--spirit-dim); margin:14px 0; padding:0 16px; color:var(--ash); font-style:italic; }
+.sources { margin:16px 0 4px; display:flex; flex-wrap:wrap; gap:6px 22px; }
+.sources a { font:11.5px var(--cap); letter-spacing:.12em; text-transform:uppercase; color:var(--spirit); border-bottom:1px solid rgba(169,214,229,.28); padding-bottom:1px; }
+.sources a::before { content:"◆ "; font-size:8px; vertical-align:1px; }
+.sources a:hover { border-bottom-color:var(--spirit); }
+.followups { margin-top:14px; }
+.followups button { display:block; color:var(--ash); font-style:italic; padding:4px 0 4px 20px; position:relative; }
+.followups button::before { content:"❯"; position:absolute; left:0; font-style:normal; font-size:13px; top:6px; color:var(--dim); }
+.followups button:hover { color:var(--ink); } .followups button:hover::before { color:var(--spirit); }
+.foot { font-size:14px; color:var(--dim); font-style:italic; margin-top:10px; }
+.error { color:var(--blight); border-left:1px solid var(--blight); padding:2px 12px; margin:10px 0; font-size:15px; }
+.cursor::after { content:""; display:inline-block; width:6px; height:6px; margin-left:6px; transform:rotate(45deg); background:var(--spirit); animation:breathe 1.4s ease-in-out infinite; }
+
+/* composer */
+form { position:relative; z-index:1; padding:8px 48px 20px; }
+form[hidden] { display:none; }
+.box { max-width:740px; margin:0 auto; display:flex; gap:20px; align-items:flex-end; border-bottom:1px solid var(--shade); padding:6px 0 8px; position:relative; transition:border-color .3s; }
+.box:focus-within { border-bottom-color:var(--spirit-dim); }
+.box::before, .box::after { content:""; position:absolute; bottom:-4px; width:7px; height:7px; transform:rotate(45deg); background:var(--abyss); border:1px solid var(--shade); }
+.box::before { left:-4px; } .box::after { right:-4px; }
+textarea { flex:1; border:0; background:transparent; color:var(--ink); font:inherit; font-size:18px; resize:none; outline:none; max-height:200px; padding:4px 0; }
+textarea::placeholder { color:var(--dim); font-style:italic; }
+.hint { max-width:740px; margin:9px auto 0; font-size:13px; text-align:center; color:var(--dim); font-style:italic; }
+
+@keyframes drift { 0% { transform:translate(0,0); opacity:0; } 15% { opacity:var(--o); } 85% { opacity:var(--o); } 100% { transform:translate(var(--dx),-140px); opacity:0; } }
+@keyframes breathe { 50% { opacity:.25; } }
+@keyframes sway { from { transform:translateX(-10px); } to { transform:translateX(10px); } }
+@media (prefers-reduced-motion: reduce) { .dust { display:none; } * { animation:none !important; } }
+@media (max-width: 900px) { body { grid-template-columns:240px 1fr; } #log, form, .bar { padding-left:22px; padding-right:22px; } .course .nm { display:none; } .road::before { left:64px; } .stop { grid-template-columns:52px 1fr auto; gap:0 26px; } .stop::before { left:61px; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <symbol id="fl" viewBox="0 0 240 24"><g fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round">
+    <path d="M120 4l7 8-7 8-7-8z" fill="currentColor" fill-opacity=".9"/>
+    <path d="M128 12h40c14 0 18-9 10-12-6-2-9 5-3 7"/><path d="M112 12H72c-14 0-18-9-10-12 6-2 9 5 3 7"/>
+    <path d="M170 12h50c8 0 10 5 4 6"/><path d="M70 12H20c-8 0-10 5-4 6"/>
+    <circle cx="232" cy="12" r="1.6" fill="currentColor"/><circle cx="8" cy="12" r="1.6" fill="currentColor"/></g></symbol>
+  <symbol id="mark" viewBox="0 0 22 24"><g fill="none" stroke="#ece8dc" stroke-width="1.1" stroke-linecap="round">
+    <circle cx="11" cy="14" r="8"/><path d="M7.5 5.5q3.5-3 7 0"/></g><path d="M4.6 15q3.2-1.4 6.4 0t6.4 0v.5a8 8 0 0 1-12.8 0z" fill="#a9d6e5"/><circle cx="11" cy="2.4" r="1.2" fill="#ece8dc"/></symbol>
+</defs></svg>
+
+<aside>
+  <nav class="nav">
+    <a class="brand" href="/"><svg><use href="#mark"/></svg>Phial</a>
+    <a class="row home" href="/" id="nav-home">Home</a>
+    <div class="sec"><span class="label">Courses</span></div>
+    <div id="courses"></div>
+    <div class="sec"><span class="label">Past chats</span><button class="act" id="new" title="New chat (⌘N)">+ New chat</button></div>
+    <div id="chats"></div>
+  </nav>
+  <!-- the focus timer: a pomodoro per study session. The glass fills with light through focus and drains through a rest. -->
+  <div class="timer" title="Focus timer">
+    <svg id="vessel" viewBox="0 0 120 124" aria-hidden="true">
+      <defs><clipPath id="glass"><circle cx="60" cy="66" r="41"/></clipPath></defs>
+      <path d="M44 22q16-14 32 0M38 26q22 10 44 0" fill="none" stroke="#ece8dc" stroke-width="2" stroke-linecap="round"/>
+      <circle cx="60" cy="13" r="4" fill="#ece8dc"/>
+      <circle cx="60" cy="66" r="44" fill="#0a0e14" stroke="#ece8dc" stroke-width="2.4"/>
+      <g clip-path="url(#glass)">
+        <rect class="liquid" id="liquid" x="10" y="107" width="100" height="60"/>
+        <g class="wave" id="wave" style="transform:translateY(107px)"><path d="M-10 0q17.5-6 35 0t35 0 35 0 35 0" fill="none" stroke="#ece8dc" stroke-opacity=".55" stroke-width="2"/></g>
+      </g>
+    </svg>
+    <div class="tline"><span id="clock">25:00</span><span id="phase">focus</span></div>
+    <div class="controls"><button class="act" id="t-go">Start</button><button class="act" id="t-skip">Skip</button><button class="act" id="t-reset">Reset</button></div>
+    <div class="tfoot"><span id="seals" title="Focus sessions finished in this chat (a long rest after four)"></span><span class="lengths"><button id="len-focus" title="Focus length: click to change">25</button> / <button id="len-rest" title="Rest length: click to change">5</button> min</span></div>
+    <div class="tfoot" style="margin-top:0"><span id="tally"></span></div>
+  </div>
+</aside>
+<main>
+  <div class="dust" id="dust"></div>
+  <div class="bar"><div class="crumbs" id="crumbs"></div><div class="acts" id="bar-acts"></div></div>
+  <div id="log"><div class="col" id="inner"></div></div>
+  <form id="form" hidden>
+    <div class="conf" id="conf" hidden>How sure are you, before you see the answer?
+      <button type="button" data-c="sure">Sure</button><button type="button" data-c="unsure">Unsure</button><button type="button" data-c="guess">Guessing</button></div>
+    <div class="box">
+      <textarea id="input" rows="1" placeholder="Ask a question about this course…"></textarea>
+      <button type="button" class="act" id="quiz" title="One exam-style question at a time, weighted to your weak topics">Quiz me</button>
+      <button class="act go" id="send">Ask</button>
+    </div>
+    <div class="hint">Enter to ask · Shift+Enter for a new line · answers cite your files; click a source to open it at that page</div>
+  </form>
+</main>
+<script>
+const $ = s => document.querySelector(s);
+let courses = [], course = null, chatId = null, chatTitle = "", busy = false, view = "home", showAll = false, confidence = null;
+
+const STARTERS = ["What's on the final, and what should I prioritise with the days left?", "Quiz me on my weakest topic",
+            "Walk me through the hardest topic on the final, step by step", "Show me a past exam question and how to answer it"];
+const NUM = ["no","one","two","three","four","five","six","seven","eight","nine","ten","eleven","twelve","thirteen","fourteen","fifteen"];
+const words = n => NUM[n] ?? String(n);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c]));
+const QUIZ = "Quiz me: one question at a time, weighted to my due topics and what's on the final.";
+// The study modes, each from design/research.md. "fill" modes put a prefix in the box for you to name a topic.
+const MODES = [
+  { name:"Review due", send:"Review: my due topics", why:"Topics you missed or haven't locked in, back on schedule. <i>Successive relearning raised exam grades by a letter.</i>" },
+  { name:"Mixed quiz", send:"Mixed quiz", why:"Questions that switch topic every time, so you learn to spot which method applies. <i>Interleaving: 38% → 61% in a classroom trial.</i>" },
+  { name:"Blurt", fill:"Blurt: ", why:"Write everything you remember on a topic, notes closed; Phial finds the gaps. <i>Free recall is practice testing.</i>" },
+  { name:"Teach me", fill:"Teach me: ", why:"A worked example from your prof's materials, then one with blanks, then one on your own. <i>Faded worked examples.</i>" },
+  { name:"Pretest me", fill:"Pretest me: ", why:"Three questions before you study a new topic, then the lesson. <i>Guessing first helps it stick.</i>" },
+  { name:"Mock exam", send:"Mock exam", why:"A short timed paper in your final's format, closed book, marked at the end. <i>Practice under test conditions.</i>" },
+];
+function runMode(m) {
+  if (m.send) return ask(m.send);
+  const box = $("#input"); box.value = m.fill; box.focus(); box.setSelectionRange(m.fill.length, m.fill.length);
+  box.placeholder = "name a topic, then Enter";
+}
+
+function daysTo(iso) {
+  if (!iso) return null;
+  const exam = new Date(iso), today = new Date();
+  if (exam < today) return null;
+  const a = new Date(today.getFullYear(), today.getMonth(), today.getDate()), b = new Date(exam.getFullYear(), exam.getMonth(), exam.getDate());
+  return Math.round((b - a) / 86400000);                      // calendar days, so "in 6 days" matches the date
+}
+const daysText = d => d === null ? "written" : d === 0 ? "today" : d === 1 ? "tomorrow" : `in ${d} days`;
+const daysShort = d => d === null ? "done" : d === 0 ? "today" : d === 1 ? "1 day" : `${d} days`;
+const fmtDate = (iso, opts) => new Date(iso).toLocaleString("en-CA", opts);
+const when = iso => fmtDate(iso, { weekday:"long", month:"long", day:"numeric" }) + ", " + fmtDate(iso, { hour:"numeric", minute:"2-digit" }).replace(":00", "");
+const courseUrl = code => "/course/" + encodeURIComponent(code);
+const formatLine = c => c.final.replace(/^[A-Z][a-z]{2} [A-Z][a-z]{2} \d+, [^,]+, /, "");  // drop the date and time, shown elsewhere
+
+// ---------- sidebar ----------
+async function loadCourses() {
+  courses = await (await fetch("/api/courses")).json();
+  drawCourses();
+}
+function drawCourses() {
+  $("#courses").innerHTML = courses.map(c => {
+    const d = daysTo(c.exam);
+    return `<a class="row course ${view !== "home" && course === c.code ? "on" : ""}" href="${courseUrl(c.code)}">
+      <div class="top"><span class="code">${c.code}</span><span class="d ${d === null ? "past" : d <= 3 ? "soon" : ""}">${daysShort(d)}${c.review.due.length ? `<small title="topics due for review">◆ ${c.review.due.length}</small>` : ""}</span></div>
+      <div class="nm">${esc(c.name)}</div></a>`;
+  }).join("");
+  $("#nav-home").classList.toggle("on", view === "home");
+}
+
+async function loadChats() {
+  const list = await (await fetch("/api/chats")).json();
+  // in a course, only its own chats (Show all lists the rest)
+  const scoped = course && view !== "home" && !showAll;
+  const shown = (scoped ? list.filter(c => c.course === course) : list).slice(0, showAll ? 200 : 12);
+  $("#chats").innerHTML = shown.map(c => `<a class="row chat ${c.id === chatId ? "on" : ""}" href="/c/${c.id}" title="${esc(c.title)}"><span class="t">${esc(c.title)}</span><span class="c">${c.course.split(" ")[1] || c.course}</span></a>`).join("")
+    || `<div class="none">${scoped ? "No chats in this course yet." : "No chats yet."}</div>`;
+  if (shown.length < list.length) $("#chats").insertAdjacentHTML("beforeend", `<button id="more">Show all ${list.length} chats</button>`);
+  $("#more")?.addEventListener("click", () => { showAll = true; loadChats(); });
+  return list;
+}
+
+// ---------- top bar ----------
+function bar() {
+  const c = courses.find(x => x.code === course), sep = `<span class="sep">◆</span>`;
+  $("#crumbs").innerHTML = view === "home" ? `<span class="here cap" style="font-size:13px">Home</span>`
+    : `<a href="/">Home</a>${sep}` + (view === "course" ? `<span class="here"><span class="code">${course}</span> · ${esc(c?.name || "")}</span>`
+       : `<a href="${courseUrl(course)}" class="code">${course}</a>${sep}<span class="here">${esc(chatTitle || "New chat")}</span>`);
+  $("#bar-acts").innerHTML = view === "home" ? "" :
+    `<button class="act" id="bar-new">+ New chat</button>`;
+  $("#bar-new")?.addEventListener("click", () => go(courseUrl(course)));
+  $("#form").hidden = view === "home";
+}
+
+// ---------- views ----------
+function showHome() {
+  view = "home"; chatId = null;
+  const upcoming = courses.filter(c => daysTo(c.exam) !== null), next = upcoming[0];
+  const totalQuiz = courses.reduce((n, c) => n + c.quizzed, 0), right = courses.reduce((n, c) => n + c.right, 0);
+  const hour = new Date().getHours();
+  const greet = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+  let html = `<div class="hello"><svg class="flour center" width="240" height="24"><use href="#fl"/></svg>
+    <h1>${greet}<span id="who"></span></h1><div class="date">${fmtDate(new Date(), { weekday:"long", month:"long", day:"numeric" })} · ${upcoming.length ? `${words(upcoming.length)} final${upcoming.length === 1 ? "" : "s"} to go` : "every final is written"}</div></div>`;
+  if (next) {
+    const d = daysTo(next.exam);
+    html += `<div class="next"><div class="label">Your next final</div>
+      <div class="count">${d === 0 ? "Today" : d}</div><div class="unit">${d === 0 ? "" : d === 1 ? "day left" : "days left"}</div>
+      <h2>${next.code} · ${esc(next.name)}</h2><div class="when">${when(next.exam)}</div>
+      <div class="fmt">${esc(formatLine(next))}</div>
+      <div class="acts"><a class="act go" href="${courseUrl(next.code)}">Study ${next.code}</a><button class="act" id="home-quiz">Quiz me on it</button></div></div>`;
+  }
+  const late = hour >= 23 || hour < 5, tomorrow = upcoming.find(c => daysTo(c.exam) === 1), todayExam = upcoming.find(c => daysTo(c.exam) === 0);
+  if (todayExam) html += `<div class="note"><b>${todayExam.code} is today.</b> Review only: no new topics. A short pass over what's due, then rest.</div>`;
+  else if (late || tomorrow) html += `<div class="note">${tomorrow ? `<b>${tomorrow.code} is tomorrow.</b> ` : ""}Sleep will do more for the exam than another hour of new material. If you study now, make it a short review of what's due.</div>`;
+  html += `<div class="stats">
+    <div><b id="st-focus">–</b><span>focus sessions today</span></div>
+    <div><b id="st-min">–</b><span>minutes focused today</span></div>
+    <div><b>${totalQuiz ? `${right}/${totalQuiz}` : 0}</b><span>questions right</span></div>
+    <div><b id="st-cal">–</b><span>right when you're sure</span></div></div>`;
+  // today's plan: what's due in each course, the soonest final first (spacing + successive relearning)
+  const plan = courses.filter(c => daysTo(c.exam) !== null).map(c => {
+    const d = daysTo(c.exam), due = c.review.due.length, later = c.review.later.length, secure = c.review.secure.length;
+    const why = due ? `<b>${due} topic${due === 1 ? "" : "s"} due</b>${c.review.due.some(i => i.confident_miss) ? " · includes a confident miss" : ""}`
+      : c.quizzed ? `nothing due · ${secure} secure, ${later} coming back later` : "not tested yet: a mixed quiz shows where you stand";
+    return { c, d, due, html: `<button class="item" data-code="${esc(c.code)}" data-send="${due ? "Review: my due topics" : "Mixed quiz"}">
+      <div><span class="code">${c.code}</span> <span class="why">· final ${daysText(d)} · ${why}</span></div>
+      <span class="act go">${due ? "Review" : "Mixed quiz"}</span></button>` };
+  }).sort((a, b) => (b.due > 0) - (a.due > 0) || a.d - b.d).slice(0, 4);
+  if (plan.length) html += `<h3 class="head">Today's practice</h3><div class="plan">${plan.map(p => p.html).join("")}</div>`;
+  html += `<h3 class="head">The road to the finals</h3><div class="road">` + courses.map(c => {
+    const d = daysTo(c.exam);
+    return `<a class="stop ${d === null ? "past" : ""} ${c === next ? "first" : ""}" href="${courseUrl(c.code)}">
+      <div class="dt"><b>${fmtDate(c.exam, { month:"short", day:"numeric" })}</b><span>${fmtDate(c.exam, { weekday:"short" })} ${fmtDate(c.exam, { hour:"numeric", minute:"2-digit" }).replace(":00", "")}</span></div>
+      <div class="what"><span class="code">${c.code}</span> <span class="nm">· ${esc(c.name)}</span>
+        <div class="fmt">${esc(formatLine(c))}</div>
+        ${c.weak.length ? `<div class="weak">due: ${c.weak.slice(0, 3).map(w => esc(w.topic)).join(" · ")}</div>` : ""}</div>
+      <div class="left ${d !== null && d <= 3 ? "soon" : ""}">${daysText(d)}<small>${c.chats ? `${c.chats} chat${c.chats === 1 ? "" : "s"}` : "not started"}</small></div></a>`;
+  }).join("") + `</div><h3 class="head">Pick up where you left off</h3><div class="recent" id="recent"></div>`;
+  $("#inner").innerHTML = html;
+  document.querySelectorAll(".plan .item").forEach(b => b.onclick = async () => { await go(courseUrl(b.dataset.code)); ask(b.dataset.send); });
+  fetch("/api/stats").then(r => r.json()).then(st => { st.name && $("#who") && ($("#who").textContent = `, ${st.name}`); const s = st.calibration.sure; $("#st-cal") && ($("#st-cal").textContent = s ? `${Math.round(100 * s.right / s.n)}%` : "–"); });
+  $("#home-quiz")?.addEventListener("click", async () => { await go(courseUrl(next.code)); startQuiz(); });
+  bar(); drawCourses();
+  loadChats().then(list => {
+    $("#recent").innerHTML = list.slice(0, 4).map(c => `<a class="chat" href="/c/${c.id}"><span class="t">${esc(c.title)}</span><span class="c">${c.course}</span></a>`).join("")
+      || `<div class="none" style="padding-left:0">Nothing yet. Pick a course above to start.</div>`;
+  });
+  Timer.refresh();
+}
+
+function showCourse(code) {
+  const c = courses.find(x => x.code === code);
+  if (!c) return go("/", true);
+  view = "course"; course = code; chatId = null; chatTitle = ""; showAll = false;
+  const list = (courses.find(c => c.code === code)?.starters || []).concat(STARTERS).slice(0, 4);
+  const due = c.review.due.length;
+  $("#inner").innerHTML = courseHead(c) +
+    `<h3 class="head">Ways to study</h3><div class="modes">${MODES.map((m, i) => `<button class="mode" data-i="${i}"><span class="nm">${m.name}</span><span class="why">${m.why}</span>
+      <span class="n ${i === 0 && due ? "hot" : ""}">${i === 0 ? (due ? `${due} due` : "none due") : ""}</span></button>`).join("")}</div>
+     <h3 class="head">Or ask about</h3><div class="starters">${list.map(s => `<button>${esc(s)}</button>`).join("")}</div>
+     <div class="hint" style="margin-top:22px">…or type your own question below.</div>`;
+  document.querySelectorAll(".mode").forEach(b => b.onclick = () => runMode(MODES[b.dataset.i]));
+  document.querySelectorAll(".starters button").forEach(b => b.onclick = () => ask(b.textContent));
+  bar(); drawCourses(); loadChats(); Timer.refresh();
+  $("#input").focus();
+}
+
+function courseHead(c, compact) {
+  const d = daysTo(c.exam);
+  return `<div class="ctitle"><svg class="flour center" width="${compact ? 180 : 240}" height="${compact ? 18 : 24}"><use href="#fl"/></svg>
+    <h1>${c.code} · ${esc(c.name)}</h1>
+    <div class="when">Final ${when(c.exam)} · <b class="${d !== null && d <= 3 ? "soon" : ""}">${daysText(d)}</b></div>
+    ${compact ? "" : `<div class="fmt">${esc(formatLine(c))}${c.prof ? " · " + esc(c.prof) : ""} · ${c.files} files</div>
+    ${c.weak.length ? `<div class="weak">due for review: ${c.weak.slice(0, 4).map(w => esc(w.topic)).join(" · ")}</div>` : ""}`}</div>`;
+}
+
+async function showChat(id) {
+  const data = await (await fetch(`/api/chats/${id}`)).json();
+  if (data.error) return go("/", true);
+  view = "chat"; chatId = id; course = data.course; chatTitle = data.title; showAll = false;
+  const c = courses.find(x => x.code === course);
+  $("#inner").innerHTML = c ? courseHead(c, true) : "";
+  data.turns.forEach((t, i) => {
+    const v = addTurn(t.question);
+    const live = data.live && i === data.turns.length - 1;
+    if (live) follow(id, v); else { t.events.forEach(e => apply(v, e)); finish(v, t.status); }
+  });
+  bar(); drawCourses(); loadChats(); Timer.refresh(); scrollDown(true);
+}
+
+// ---------- routing: / home, /course/<code>, /c/<chat> ----------
+// Leaving while an answer streams is fine: it keeps going on the server and replays when you come back.
+async function go(url, replace) {
+  history[replace ? "replaceState" : "pushState"](null, "", url);
+  return route();
+}
+async function route() {
+  if (!courses.length) await loadCourses();
+  const p = location.pathname, chat = p.match(/^\/c\/(\w+)/), crs = p.match(/^\/course\/(.+)$/);
+  $("#log").scrollTop = 0;
+  if (chat) return showChat(chat[1]);
+  if (crs) return showCourse(decodeURIComponent(crs[1]));
+  return showHome();
+}
+document.addEventListener("click", e => {
+  const a = e.target.closest("a[href^='/']");
+  if (!a || a.target === "_blank" || a.getAttribute("href").startsWith("/files/") || e.metaKey) return;
+  e.preventDefault(); go(a.getAttribute("href"));
+});
+window.onpopstate = () => route();
+
+// ---------- a chat turn ----------
+function addTurn(question) {
+  const wrap = document.createElement("div");
+  wrap.className = "turn";
+  const conf = (question.match(/^\[confidence: (\w+)\]\s*/) || [])[1];
+  question = question.replace(/^\[confidence: \w+\]\s*/, "");
+  wrap.innerHTML = `<div class="q">${esc(question)}${conf ? `<div class="cap" style="font-size:10.5px;color:var(--dim);margin-top:2px">${conf === "guess" ? "guessing" : conf}</div>` : ""}</div><details class="trace"><summary>Looking through your files…</summary><div class="thinking" hidden></div><ol></ol></details><div class="answer cursor"></div><div class="extra"></div>`;
+  $("#inner").appendChild(wrap);
+  return { el: wrap, text: "", steps: {}, count: 0, start: Date.now(), done: false };
+}
+
+// One function folds each event into the view: the same for a live answer and a saved one.
+function apply(v, e) {
+  const trace = v.el.querySelector(".trace"), ol = trace.querySelector("ol");
+  if (e.type === "chat") {
+    if (!chatId) { chatId = e.chat_id; view = "chat"; history.replaceState(null, "", `/c/${chatId}`); Timer.adopt(chatId); loadChats(); }
+  }
+  else if (e.type === "text_start") { if (v.text && !v.text.endsWith("\n")) v.text += "\n\n"; }
+  else if (e.type === "text") { v.text += e.text; render(v); }
+  else if (e.type === "thinking") { const t = trace.querySelector(".thinking"); t.hidden = false; t.textContent += e.text; summary(v, "Thinking…"); }
+  else if (e.type === "tool") {
+    // text written before a tool call was narration: move it into the trace
+    if (v.text.trim()) { const li = document.createElement("li"); li.textContent = v.text.trim().slice(0, 300); ol.appendChild(li); v.text = ""; render(v); }
+    const li = document.createElement("li"); li.textContent = e.label; ol.appendChild(li); v.steps[e.id] = li; v.count++;
+    summary(v, e.label + "…");
+  }
+  else if (e.type === "tool_done") { if (e.error && v.steps[e.id]) v.steps[e.id].classList.add("err"); }
+  else if (e.type === "error") { v.el.querySelector(".extra").insertAdjacentHTML("afterbegin", `<div class="error">${esc(e.message)}</div>`); }
+  else if (e.type === "done") { v.seconds = e.seconds; v.count = e.steps; }
+}
+
+function summary(v, live) {
+  const s = v.el.querySelector("summary");
+  s.textContent = v.done ? `Checked your files in ${v.count} step${v.count === 1 ? "" : "s"} · ${v.seconds ?? Math.round((Date.now() - v.start) / 1000)}s`
+                         : `${live} ${Math.round((Date.now() - v.start) / 1000)}s`;
+}
+
+function finish(v, status) {
+  v.done = true;
+  v.el.querySelector(".answer").classList.remove("cursor");
+  summary(v);
+  if (!v.count && !v.el.querySelector(".thinking").textContent) v.el.querySelector(".trace").hidden = true;
+  render(v, true);
+  if (v.el === $("#inner").lastElementChild) showConf(!!v.awaiting);
+  if (status === "interrupted") v.el.querySelector(".extra").insertAdjacentHTML("beforeend", `<div class="foot">Interrupted before it finished. Ask again.</div>`);
+}
+
+function render(v, final) {
+  let text = v.text;
+  const src = text.match(/<sources>([\s\S]*?)(<\/sources>|$)/), fol = text.match(/<followups>([\s\S]*?)(<\/followups>|$)/);
+  v.awaiting = /<await-answer\s*\/?>/.test(text);
+  text = text.replace(/<sources>[\s\S]*?(<\/sources>|$)/, "").replace(/<followups>[\s\S]*?(<\/followups>|$)/, "").replace(/<await-answer\s*\/?>/g, "");
+  v.el.querySelector(".answer").innerHTML = md(text);
+  if (final) {
+    const extra = v.el.querySelector(".extra");
+    if (src) {
+      const links = src[1].split("\n").map(l => l.trim()).filter(Boolean).map(line => {
+        const [path, where = ""] = line.split("|").map(s => s.trim());
+        const page = (where.match(/\d+/) || [])[0];
+        const name = path.split("/").pop().replace(/\.(pdf|docx|pptx|xlsx|txt|md)$/i, "");
+        const href = `/files/${encodeURIComponent(course)}/${path.split("/").map(encodeURIComponent).join("/")}${page && /\.pdf$/i.test(path) ? "#page=" + page : ""}`;
+        return `<a href="${href}" target="_blank" title="Open ${esc(path)}">${esc(name)}${where ? " · " + esc(where) : ""}</a>`;
+      });
+      extra.insertAdjacentHTML("afterbegin", `<div class="sources">${links.join("")}</div>`);
+    }
+    if (fol) {
+      const qs = fol[1].split("\n").map(l => l.replace(/^[-*\d.\s]+/, "").trim()).filter(Boolean).slice(0, 3);
+      if (qs.length && v.el === $("#inner").lastElementChild) {
+        extra.insertAdjacentHTML("beforeend", `<div class="followups">${qs.map(q => `<button>${esc(q)}</button>`).join("")}</div>`);
+        extra.querySelectorAll(".followups button").forEach(b => b.onclick = () => ask(b.textContent));
+      }
+    }
+  }
+  scrollDown();
+}
+
+// Markdown with maths: lift $...$ out before marked sees it, then put it back as KaTeX.
+function md(text) {
+  if (!window.marked) return `<p style="white-space:pre-wrap">${esc(text)}</p>`;  // offline: the libraries didn't load
+  const math = [];
+  text = text.replace(/\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]|\$([^\n$]+?)\$|\\\(([\s\S]+?)\\\)/g, (m, a, b, c, d) => {
+    math.push({ tex: a ?? b ?? c ?? d, display: a != null || b != null }); return `@@MATH${math.length - 1}@@`; });
+  let html = marked.parse(text);
+  return html.replace(/@@MATH(\d+)@@/g, (m, i) => {
+    if (!window.katex) return `<code>${esc(math[i].tex)}</code>`;
+    try { return katex.renderToString(math[i].tex, { displayMode: math[i].display, throwOnError: false }); }
+    catch { return esc(math[i].tex); }
+  });
+}
+
+async function ask(question) {
+  question = question.trim();
+  if (!question || busy || !course) return;
+  if (confidence && !$("#conf").hidden) question = `[confidence: ${confidence}] ${question}`;
+  showConf(false);
+  if (!chatId) {                                   // first question: the course page becomes a chat
+    $("#inner").innerHTML = courseHead(courses.find(x => x.code === course), true);
+    view = "chat"; chatTitle = question.slice(0, 80); bar();
+  }
+  const v = addTurn(question);  // addTurn shows the confidence as a small label, not the prefix
+  scrollDown(true);
+  setBusy(true);
+  const res = await fetch("/api/ask", { method: "POST", headers: { "Content-Type": "application/json" },
+                                        body: JSON.stringify({ question, chat_id: chatId, course }) });
+  if (!res.ok || !res.body) { apply(v, { type: "error", message: (await res.json()).error || "Couldn't ask" }); finish(v, "error"); setBusy(false); return; }
+  await read(res, v);
+}
+const startQuiz = () => ask(QUIZ);
+function showConf(on) { confidence = null; $("#conf").hidden = !on; $("#conf").querySelectorAll("button").forEach(b => b.classList.remove("on")); $("#input").placeholder = "Ask a question about this course…"; }
+$("#conf").querySelectorAll("button").forEach(b => b.onclick = () => { confidence = confidence === b.dataset.c ? null : b.dataset.c;
+  $("#conf").querySelectorAll("button").forEach(x => x.classList.toggle("on", x.dataset.c === confidence)); $("#input").focus(); });
+
+async function follow(id, v) {
+  setBusy(true);
+  const res = await fetch(`/api/chats/${id}/live`);
+  if ((res.headers.get("content-type") || "").includes("event-stream")) await read(res, v);
+  else { finish(v, "interrupted"); setBusy(false); }
+}
+
+async function read(res, v) {
+  const reader = res.body.getReader(), dec = new TextDecoder();
+  let buf = "", status = "done";
+  const tick = setInterval(() => !v.done && summary(v, v.el.querySelector("summary").textContent.replace(/ \d+s$/, "")), 1000);
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let i;
+      while ((i = buf.indexOf("\n\n")) >= 0) {
+        const chunk = buf.slice(0, i); buf = buf.slice(i + 2);
+        if (!chunk.startsWith("data: ")) continue;
+        const e = JSON.parse(chunk.slice(6));
+        if (e.type === "done") status = e.outcome;
+        apply(v, e);
+      }
+    }
+  } catch (err) { status = "interrupted"; }
+  clearInterval(tick);
+  finish(v, status);
+  setBusy(false);
+  courses = await (await fetch("/api/courses")).json(); drawCourses();  // weak topics may have changed
+}
+
+function setBusy(on) {
+  busy = on;
+  document.body.classList.toggle("busy", on);
+  $("#send").textContent = on ? "Stop" : "Ask";
+}
+
+function scrollDown(force) {
+  const log = $("#log");
+  if (force || log.scrollHeight - log.scrollTop - log.clientHeight < 160) log.scrollTop = log.scrollHeight;
+}
+
+// ---------- the focus timer: a pomodoro per study session ----------
+// The clock lives in the page (localStorage, so a reload or a closed window keeps it); each finished focus session is
+// recorded on the server against the chat it ran in, which is where the diamonds come from.
+const Timer = (() => {
+  const KEY = "phial.timer", LEN = "phial.lengths";
+  for (const k of ["timer", "lengths"]) if (localStorage.getItem(`studybot.${k}`) && !localStorage.getItem(`phial.${k}`)) {  // kept from the old name
+    localStorage.setItem(`phial.${k}`, localStorage.getItem(`studybot.${k}`)); localStorage.removeItem(`studybot.${k}`); }
+  const FOCUS = [15, 25, 40, 50], REST = [5, 10, 15];
+  let len = JSON.parse(localStorage.getItem(LEN) || '{"focus":25,"rest":5}');
+  let s = JSON.parse(localStorage.getItem(KEY) || "null") || fresh("focus");
+  let counts = { chat: 0, course_today: 0, today: 0, minutes_today: 0 };
+  let audio;
+
+  function fresh(kind, chat = chatId) {
+    const mins = kind === "focus" ? len.focus : kind === "long" ? len.rest * 3 : len.rest;
+    return { kind, total: mins * 60, left: mins * 60, endsAt: null, started: null, chat, course };
+  }
+  const save = () => localStorage.setItem(KEY, JSON.stringify(s));
+  const remaining = () => s.endsAt ? Math.max(0, (s.endsAt - Date.now()) / 1000) : s.left;
+  const fmt = sec => `${String(Math.floor(sec / 60)).padStart(2, "0")}:${String(Math.floor(sec % 60)).padStart(2, "0")}`;
+  const native = msg => { try { window.webkit?.messageHandlers?.phial?.postMessage(msg); } catch {} };
+
+  function draw() {
+    const left = remaining(), p = 1 - left / s.total, focus = s.kind === "focus";
+    const y = 107 - 82 * Math.min(1, Math.max(0, focus ? p : 1 - p));   // fills through focus, drains through rest
+    $("#liquid").setAttribute("y", y);
+    $("#wave").style.transform = `translateY(${y}px)`;
+    $("#clock").textContent = fmt(Math.ceil(left));
+    const kind = focus ? "focus" : s.kind === "long" ? "long rest" : "rest";
+    $("#phase").textContent = s.endsAt ? kind : s.left < s.total ? `${kind} · paused` : kind;
+    $("#t-go").textContent = s.endsAt ? "Pause" : s.left < s.total ? "Resume" : focus ? "Start" : "Start rest";
+    document.body.classList.toggle("running", !!s.endsAt);
+    document.body.classList.toggle("resting", !focus);
+    const n = counts.chat, round = n % 4 || (n ? 4 : 0);
+    $("#seals").innerHTML = [0, 1, 2, 3].map(i => `<i class="${i < round ? "on" : ""}">◆</i>`).join("");
+    $("#tally").textContent = `${counts.today} today` + (counts.minutes_today ? ` · ${counts.minutes_today} min` : "") + (chatId ? ` · ${n} in this chat` : "");
+    $("#len-focus").textContent = len.focus; $("#len-rest").textContent = len.rest;
+    if ($("#st-focus")) { $("#st-focus").textContent = counts.today; $("#st-min").textContent = counts.minutes_today; }
+    document.title = s.endsAt ? `${fmt(Math.ceil(left))} · ${focus ? "Focus" : "Rest"} · Phial` : "Phial";
+    native({ badge: s.endsAt ? String(Math.ceil(left / 60)) : "" });
+  }
+
+  function chime(rising) {  // two soft bell tones: rising when focus ends, falling when rest ends (browser only)
+    if (window.webkit?.messageHandlers?.phial) return;  // the Dock app plays its own sound
+    try {
+      audio = audio || new AudioContext();
+      const now = audio.currentTime;
+      (rising ? [523.25, 783.99] : [783.99, 523.25]).forEach((f, i) => {
+        const o = audio.createOscillator(), g = audio.createGain(), t = now + i * .35;
+        o.type = "sine"; o.frequency.value = f;
+        g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.18, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + 2.2);
+        o.connect(g).connect(audio.destination); o.start(t); o.stop(t + 2.3);
+      });
+    } catch {}
+  }
+
+  async function complete() {
+    const was = s;
+    native({ alert: true, badge: "" });
+    if (was.kind === "focus") {
+      const r = await fetch("/api/focus", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ kind: "focus", chat_id: was.chat || "", course: was.course || course, minutes: was.total / 60, started: (was.started || Date.now()) / 1000 }) });
+      if (r.ok) await refresh();
+      chime(true);
+      offerBlurt();
+      s = fresh((counts.chat || counts.course_today) % 4 === 0 ? "long" : "rest", was.chat);
+      start();                                       // rest begins on its own
+    } else {
+      chime(false);
+      s = fresh("focus", was.chat);                  // the next focus waits for Start
+      save(); draw();
+    }
+  }
+
+  function start() { s.endsAt = Date.now() + s.left * 1000; s.started = s.started || Date.now(); s.chat = s.chat || chatId; s.course = s.course || course || courses[0]?.code; save(); draw(); }
+  function pause() { s.left = remaining(); s.endsAt = null; save(); draw(); }
+  async function refresh() {
+    const q = new URLSearchParams({ course: course || "", chat_id: chatId || "" });
+    try { counts = await (await fetch("/api/focus?" + q)).json(); } catch {}
+    draw();
+  }
+
+  setInterval(() => { if (s.endsAt && remaining() <= 0) { s.endsAt = null; s.left = 0; complete(); } else if (s.endsAt) draw(); }, 1000);
+  $("#t-go").onclick = () => s.endsAt ? pause() : start();
+  $("#t-skip").onclick = () => { s = fresh(s.kind === "focus" ? "rest" : "focus"); save(); draw(); };
+  $("#t-reset").onclick = () => { s = fresh(s.kind === "long" ? "rest" : s.kind); save(); draw(); };
+  const cycle = (list, v) => list[(list.indexOf(v) + 1) % list.length];
+  const idle = () => !s.endsAt && s.left === s.total;
+  $("#len-focus").onclick = () => { len.focus = cycle(FOCUS, len.focus); localStorage.setItem(LEN, JSON.stringify(len)); if (s.kind === "focus" && idle()) s = fresh("focus"); save(); draw(); };
+  $("#len-rest").onclick = () => { len.rest = cycle(REST, len.rest); localStorage.setItem(LEN, JSON.stringify(len)); if (s.kind !== "focus" && idle()) s = fresh(s.kind); save(); draw(); };
+  // a session started before the chat existed belongs to the chat its first question made
+  const adopt = id => { if (!s.chat) { s.chat = id; s.course = course; save(); } refresh(); };
+  draw();
+  return { refresh, adopt };
+})();
+
+// The end of a focus session is a good moment for retrieval: offer a two-minute blurt of what it covered.
+function offerBlurt() {
+  if (view !== "chat" || !chatId || busy) return;
+  $("#inner").insertAdjacentHTML("beforeend", `<div class="banner" id="blurt-offer"><span>Focus session done. Before your break: two minutes writing down what you just covered, notes closed?</span>
+    <span style="display:flex;gap:18px"><button class="act go" id="blurt-yes">Blurt it</button><button class="act" id="blurt-no">Skip</button></span></div>`);
+  scrollDown(true);
+  $("#blurt-yes").onclick = () => { $("#blurt-offer").remove(); ask("Blurt: what we covered in this chat"); };
+  $("#blurt-no").onclick = () => $("#blurt-offer").remove();
+}
+
+// dust: a few slow motes rising through the mist
+(() => {
+  const box = $("#dust");
+  for (let i = 0; i < 22; i++) {
+    const m = document.createElement("span"), size = 1 + Math.random() * 1.6;
+    if (i % 3 === 0) m.className = "cold";
+    m.style.cssText = `left:${Math.random() * 100}%;top:${20 + Math.random() * 80}%;width:${size}px;height:${size}px;` +
+      `--o:${(.15 + Math.random() * .4).toFixed(2)};--dx:${(Math.random() * 60 - 30).toFixed(0)}px;` +
+      `animation-duration:${14 + Math.random() * 18}s;animation-delay:-${Math.random() * 30}s`;
+    box.appendChild(m);
+  }
+})();
+
+$("#form").onsubmit = e => {
+  e.preventDefault();
+  if (busy) { if (chatId) fetch(`/api/chats/${chatId}/stop`, { method: "POST" }); return; }
+  const q = $("#input").value; $("#input").value = ""; $("#input").style.height = "auto"; ask(q);
+};
+$("#input").onkeydown = e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("#form").requestSubmit(); } };
+$("#input").oninput = e => { e.target.style.height = "auto"; e.target.style.height = Math.min(e.target.scrollHeight, 200) + "px"; };
+$("#quiz").onclick = startQuiz;
+// New chat (and ⌘N in the Dock app): a fresh chat in the course you're in, or the next final's from home
+$("#new").onclick = () => go(courseUrl(view === "home" || !course ? (courses.find(c => daysTo(c.exam) !== null) || courses[0]).code : course));
+route();
+</script>
+</body>
+</html>
