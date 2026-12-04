@@ -369,6 +369,8 @@ main.reading #flies { opacity:.45; } main.reading .dust { opacity:.5; } main.rea
 .pl-key { display:flex; gap:20px; margin-top:16px; font-size:13.5px; color:var(--dim); flex-wrap:wrap; }
 .pl-key i { display:inline-block; width:12px; height:9px; border:1px dashed var(--ash); border-radius:2px; margin-right:6px; vertical-align:-1px; }
 .pl-key .tip { margin-left:auto; font-style:italic; }
+#inner.slide-l, #inner.slide-r { transition:opacity .16s, transform .16s; opacity:0; }
+#inner.slide-l { transform:translateX(-24px); } #inner.slide-r { transform:translateX(24px); }
 .pl-empty { color:var(--ash); padding:30px 0; }
 /* the block you opened: everything you're meant to do, and the ticks */
 #blk { position:fixed; right:0; top:0; bottom:0; width:min(420px, 92vw); z-index:20; background:linear-gradient(180deg, var(--deep), var(--abyss));
@@ -971,7 +973,7 @@ const Path = (() => {
 // Blocks come from the calendar named in config.json (the server re-reads it every ten minutes, or on Sync).
 // A past block you haven't ticked shows dashed: tick it done or missed, so the tutor knows what you're behind on.
 const Plan = (() => {
-  const H = 46;                                  // pixels per hour
+  const H = 66;                                  // pixels per hour: room for a short block's title
   let weekStart = monday(new Date()), blocks = [], open = null, enabled = false;
 
   function monday(d) { const x = new Date(d); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - (x.getDay() + 6) % 7); return x; }
@@ -1067,7 +1069,7 @@ const Plan = (() => {
       if (sameDay(d, now)) col += `<div class="pl-now" style="top:${y(+now)}px"></div>`;
       return `<div class="pl-day ${sameDay(d, now) ? "today" : ""}" style="height:${hours.length * H}px">${col}</div>`;
     }).join("") + `</div>`;
-    html += `<div class="pl-key"><span>✓ done</span><span>✕ missed</span><span>⟲ catch-up</span><span><i class="behind"></i>past, not ticked</span><span class="tip">Click a block for its task. Plan in Calendar; this follows it.</span></div>`;
+    html += `<div class="pl-key"><span>✓ done</span><span>✕ missed</span><span>⟲ catch-up</span><span><i class="behind"></i>past, not ticked</span><span class="tip">Click a block for its task · swipe sideways or press ← → for other weeks</span></div>`;
     $("#inner").innerHTML = html;
     $("#pl-move")?.addEventListener("click", async () => {
       $("#pl-move").textContent = "Finding free time…";
@@ -1080,6 +1082,15 @@ const Plan = (() => {
     $("#pl-prev").onclick = () => { weekStart = addDays(weekStart, -7); load(); };
     $("#pl-next").onclick = () => { weekStart = addDays(weekStart, 7); load(); };
     $("#pl-today").onclick = () => { weekStart = monday(new Date()); load(); };
+    // a sideways swipe on the trackpad (or ← →) moves a week, like Calendar
+    const grid = $(".pl-grid"); let swipe = 0, resting = 0;
+    grid.addEventListener("wheel", e => {
+      if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
+      e.preventDefault();
+      if (Date.now() < resting) return;
+      swipe += e.deltaX;
+      if (Math.abs(swipe) > 90) { step(swipe > 0 ? 1 : -1); swipe = 0; resting = Date.now() + 700; }
+    }, { passive: false });
     document.querySelectorAll(".blk[data-uid]").forEach(el => el.onclick = () => detail(el.dataset.uid));
   }
 
@@ -1106,6 +1117,16 @@ const Plan = (() => {
     $("#blk").querySelectorAll(".ticks .act").forEach(x => x.onclick = () => mark(uid, x.dataset.s));
     $("#blk-study")?.addEventListener("click", () => { close(); Path.start({ ...b, key: b.uid, kind: "block", task: b.title }, true); });
   }
+  function step(n) {
+    const top = $("#log").scrollTop;
+    $("#inner").classList.add(n > 0 ? "slide-l" : "slide-r");
+    setTimeout(async () => { weekStart = addDays(weekStart, 7 * n); await load(); $("#log").scrollTop = top;
+                              $("#inner").classList.remove("slide-l", "slide-r"); }, 160);
+  }
+  document.addEventListener("keydown", e => {
+    if (view !== "plan" || open || /input|textarea/i.test(document.activeElement?.tagName)) return;
+    if (e.key === "ArrowRight") step(1); if (e.key === "ArrowLeft") step(-1);
+  });
   function close() { open = null; $("#blk").classList.remove("open"); document.querySelectorAll(".blk.sel").forEach(x => x.classList.remove("sel")); }
   document.addEventListener("keydown", e => { if (e.key === "Escape" && open) close(); });
 
