@@ -60,6 +60,13 @@ aside { position:relative; z-index:2; display:flex; flex-direction:column; min-h
 .chat .del { display:none; color:var(--dim); font-size:15px; line-height:1; padding:0 2px; cursor:pointer; }
 .chat .del:hover { color:var(--blight); }
 .chat:hover .del { display:inline; } .chat:hover .c { display:none; }
+/* right-click menu on a chat */
+#ctx { position:fixed; z-index:40; min-width:150px; padding:5px; background:#10161e; border:1px solid var(--shade); border-radius:9px;
+       box-shadow:0 10px 30px rgba(0,0,0,.5); font-size:14.5px; }
+#ctx[hidden] { display:none; }
+#ctx button { display:block; width:100%; text-align:left; padding:6px 12px; border-radius:6px; color:var(--ash); }
+#ctx button:hover { background:rgba(232,228,216,.06); color:var(--ink); }
+#ctx button.danger:hover { color:var(--blight); }
 .chat .c { font:10.5px var(--cap); letter-spacing:.1em; color:var(--dim); white-space:nowrap; }
 .none { color:var(--dim); font-style:italic; font-size:14.5px; padding:4px 10px; }
 #more { font-size:14px; color:var(--dim); padding:4px 10px; font-style:italic; }
@@ -539,6 +546,20 @@ async function loadChats() {
   if (shown.length < list.length) $("#chats").insertAdjacentHTML("beforeend", `<button id="more">Show all ${list.length} chats</button>`);
   $("#more")?.addEventListener("click", () => { showAll = true; loadChats(); });
   $("#chats").querySelectorAll(".del").forEach(d => d.onclick = e => { e.preventDefault(); e.stopPropagation(); Trash.put(d.dataset.id); });
+  $("#chats").querySelectorAll(".chat").forEach(row => row.oncontextmenu = e => {   // right-click: Open / Delete
+    e.preventDefault();
+    const id = row.querySelector(".del").dataset.id;
+    let m = $("#ctx");
+    if (!m) { m = document.createElement("div"); m.id = "ctx"; document.body.append(m);
+              addEventListener("pointerdown", ev => { if (!m.contains(ev.target)) m.hidden = true; });
+              addEventListener("keydown", ev => { if (ev.key === "Escape") m.hidden = true; });
+              addEventListener("blur", () => m.hidden = true); }
+    m.innerHTML = `<button data-a="open">Open</button><button data-a="del" class="danger">Delete chat</button>`;
+    m.hidden = false;
+    m.style.left = Math.min(e.clientX, innerWidth - 170) + "px"; m.style.top = Math.min(e.clientY, innerHeight - 90) + "px";
+    m.querySelector('[data-a="open"]').onclick = () => { m.hidden = true; go(`/c/${id}`); };
+    m.querySelector('[data-a="del"]').onclick = () => { m.hidden = true; Trash.put(id); };
+  });
   return list;
 }
 
