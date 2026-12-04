@@ -22,8 +22,9 @@ and a chat started from a step shows that step above it, so ticking it done anyw
 **Missed a block?** Tick it missed and Phial moves it into free time on your calendar (it reads every calendar,
 repeating classes and shifts included, through a small EventKit helper in the Mac app). It lands before the final and
 before whatever builds on it (the course's next mock, or a later block on the same chapter), with new material kept
-out of the last two days. It stays whole if it fits, else it's split across days, joined to a related block of
-the same course (lengthened if there's room), or shortened. Each move says why and can be undone; ticking the original
+out of the last two days. It stays whole if it fits, else it's split across days or joined to a related block of
+the same course (lengthened if there's room). If none of that fits, it's folded into one of the course's practice
+blocks as mixed questions, a block on the same topic first, rather than squeezed in short. Each move says why and can be undone; ticking the original
 done later undoes it. `study_hours`, `max_study_hours_per_day` and `shortest_catch_up_minutes` (45 by default; below that, a block
 with no room left gets short sessions on up to three days) in `config.json` set the limits. Calendar stays where you plan; Phial
 re-reads it every ten minutes or when you press Sync (the first time, macOS asks to let Phial read Calendar).

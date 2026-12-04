@@ -287,6 +287,17 @@ def topics(title: str) -> set[str]:
     return {f"{k.lower()} {n.lower()}" for k, n in re.findall(r"\b(Ch|Chapter|Topic|Topics|Notes|App)\.?\s*(\d+[A-Z]?)", title, re.I)}
 
 
+GENERIC = {"STUDY", "ECON", "ADMS", "LEARN", "DONE", "MOCK", "TIMED", "MARK", "REDO", "REVIEW", "CLASS", "LAST", "PRACTISE",
+           "PRACTICE", "FINAL", "PREP", "EASY", "RESTART", "THEORY", "CASES", "SWEEP", "EXERCISE", "OUTPUT", "THIN", "TOPIC",
+           "TOPICS", "NOTES", "CATCH", "WITH", "AND", "THE", "FOR", "ALL", "ANY", "NEW"}
+
+
+def terms(title: str) -> set[str]:
+    """Named methods in a block's heading, in capitals ('CAPM', 'GARCH', 'TVM', 'NPV'), to find practice on the same idea."""
+    head = re.sub(r"^STUDY\s*·\s*[^·]*·\s*", "", title).split(":")[0]
+    return {w for w in re.findall(r"\b[A-Z][A-Z0-9]{2,}\b", head) if w not in GENERIC}
+
+
 def focus_of(title: str, course: str) -> str:
     rest = re.sub(r"^STUDY\s*·\s*", "", title, flags=re.I)
     return rest.split("·", 1)[1].strip() if "·" in rest else rest
@@ -441,7 +452,7 @@ async def reschedule(uid: str, dry: bool = False) -> dict:
         mine = topics(block["title"])
         pool = [b for b in blocks
                 if b["course"] == block["course"] and b["uid"] != uid and start_from < b["start"] < limit
-                and "CATCH-UP" not in b["title"] and "+ catch-up" not in b["title"]
+                and "CATCH-UP" not in b["title"] and "[+ " not in b["title"]
                 and family[block_method(b["title"], b["course"], b["start"])] != "mock"]
         if strict:
             return next((b for b in pool if mine & topics(b["title"])), None)
@@ -449,6 +460,18 @@ async def reschedule(uid: str, dry: bool = False) -> dict:
         if mine_family == "learn":  # learning can also ride on a practice block of the course
             same += [b for b in pool if b not in same][:3]
         return next((b for b in same if room_after(b)), None)  # joining unrelated work only if it can grow to fit
+
+    def practice_block(limit):
+        """A practice block of this course (mixed questions, redo, review; not a timed paper, and not a class you attend)
+        to take a missed topic as questions: one on the same topic first, else the next one with nothing folded in yet.
+        A block takes at most two folded topics."""
+        pool = [b for b in blocks
+                if b["course"] == block["course"] and b["uid"] != uid and start_from < b["start"] < limit
+                and b["title"].startswith("STUDY") and "CATCH-UP" not in b["title"] and b["title"].count("[+ ") < 2
+                and family[block_method(b["title"], b["course"], b["start"])] == "practice"]
+        mine = topics(block["title"]) | terms(block["title"])
+        return (next((b for b in pool if mine & (topics(b["title"].split("[+ ")[0]) | terms(b["title"].split("[+ ")[0]))), None)
+                or next((b for b in pool if "[+ " not in b["title"]), None))
 
     two_thirds = max(SHORTEST * 60, round(full * 2 / 3 / Q) * Q)
     if mine_family == "mock":  # a timed paper stays whole if it can, else a half paper, never split or joined
@@ -465,6 +488,8 @@ async def reschedule(uid: str, dry: bool = False) -> dict:
             ("combined", preferred, why, lambda: related(preferred, strict=False)),
             ("new", hard, "before the final", lambda: single(hard, full)),
             ("split", hard, "before the final", lambda: split(hard, full) if full > 75 * 60 else None),
+            # rather than squeeze it in short, earlier material goes into practice as questions (retrieval, interleaving)
+            ("practice", hard, "before the final", lambda: practice_block(hard)),
             ("shorter", hard, "before the final", lambda: single(hard, two_thirds) if two_thirds < full else None),
             ("combined", hard, "before the final", lambda: related(hard, strict=False)),
             ("shorter", hard, "before the final", lambda: single(hard, 45 * 60) if full > 45 * 60 else None),
@@ -474,8 +499,8 @@ async def reschedule(uid: str, dry: bool = False) -> dict:
         found = find()
         if not found:
             continue
-        if kind == "combined":
-            joined = await combine(block, found, reason, focus, missed_at, events, busy, now, dry)
+        if kind in ("combined", "practice"):
+            joined = await combine(block, found, reason, focus, missed_at, events, busy, now, dry, kind == "practice")
             if joined:
                 return joined
             continue
@@ -508,30 +533,37 @@ async def reschedule(uid: str, dry: bool = False) -> dict:
                                     "and the tutor brings it up."}
 
 
-async def combine(block, b, reason, focus, missed_at, events, busy, now, dry) -> dict:
-    """Join a missed block to a later one of the same course: lengthen it if there's room after, and add the task."""
+async def combine(block, b, reason, focus, missed_at, events, busy, now, dry, practice=False) -> dict:
+    """Join a missed block to a later one of the same course: lengthen it if there's room after, and add the task.
+    practice: fold it into a practice block as questions instead, with no extra time."""
     conn = db()
     local = next((e["local"] for e in events  # Calendar's scripting and EventKit name events differently: match by what they are
                   if e["calendar"] == CALENDAR and e["title"] == b["title"] and abs(e["start"] - b["start"]) < 60), None)
     if not local:
         return None
     others = [(s0, e0) for s0, e0 in busy if not (abs(s0 - b["start"]) < 60 and abs(e0 - b["end"]) < 60)]
-    extra = next((n for n in (60 * 60, 45 * 60, 30 * 60) if b["end"] + n <= study_close(b["start"])  # never past study hours
+    extra = 0 if practice else next((n for n in (60 * 60, 45 * 60, 30 * 60) if b["end"] + n <= study_close(b["start"])  # never past study hours
                   and not any(s0 - 600 < b["end"] + n and e0 + 600 > b["end"] for s0, e0 in others)), 0)
-    note = (f"Joined to your {datetime.datetime.fromtimestamp(b['start']):%a %b %d, %-I:%M %p} {block['course']} block "
-            f"({focus_of(b['title'], b['course']).split(':')[0].strip()}), {reason}"
-            + (f", which is {int(extra / 60)} min longer now." if extra else "; there was no room to lengthen it."))
+    when = f"{datetime.datetime.fromtimestamp(b['start']):%a %b %d, %-I:%M %p}"
+    what = focus_of(b['title'], b['course']).split(':')[0].strip()
+    if practice:
+        note = (f"Folded into your {when} {block['course']} practice ({what}) as mixed questions, {reason}; "
+                f"no extra time, since earlier material is fine to cover in practice.")
+    else:
+        note = (f"Joined to your {when} {block['course']} block ({what}), {reason}"
+                + (f", which is {int(extra / 60)} min longer now." if extra else "; there was no room to lengthen it."))
     if dry:
-        return {"kind": "combined", "note": note}
-    title = f"{b['title']}  [+ catch-up: {focus.split(':')[0].strip()}]"
-    notes = f"Catch-up joined by Phial (missed {missed_at}): {focus}\n\n" + (b["notes"] or "")
+        return {"kind": "practice" if practice else "combined", "note": note}
+    title = f"{b['title']}  [+ {'in practice' if practice else 'catch-up'}: {focus.split(':')[0].strip()}]"
+    notes = ((f"Also practise here, as mixed questions (missed {missed_at}, folded in by Phial): {focus}\n\n" if practice
+              else f"Catch-up joined by Phial (missed {missed_at}): {focus}\n\n") + (b["notes"] or ""))
     await calendar_helper("update", body={"local": local, "title": title, "notes": notes, "end": b["end"] + extra})
     conn.execute("update blocks set title = ?, notes = ?, end = ? where uid = ?", (title, notes, b["end"] + extra, b["uid"]))
     conn.execute("insert into moves (from_uid, kind, to_uid, to_local, prev, note, at) values (?, ?, ?, ?, ?, ?, ?)",
-                 (block["uid"], "combined", b["uid"], local,
+                 (block["uid"], "combined", b["uid"], local,  # undone the same way as a join
                   json.dumps({"title": b["title"], "notes": b["notes"], "end": b["end"]}), note, now))
     conn.commit()
-    return {"kind": "combined", "note": note, "to": [b["uid"]]}
+    return {"kind": "practice" if practice else "combined", "note": note, "to": [b["uid"]]}
 
 
 async def undo_move(uid: str) -> dict:
@@ -676,7 +708,7 @@ def step_prompt(block_uid: str | None) -> str:
     label, why, _ = METHODS[block_method(r["title"], r["course"], r["start"])]
     ph = phase(r["course"], datetime.datetime.fromtimestamp(r["start"])) if r["course"] else {"name": "", "why": ""}
     t0, t1 = datetime.datetime.fromtimestamp(r["start"]), datetime.datetime.fromtimestamp(r["end"])
-    done = re.search(r"DONE:\s*(.+)$", r["title"])
+    done = re.search(r"DONE:\s*(.+)$", r["title"].split("  [+ ")[0])
     return (f"\n# This chat is a step on {NAME}'s study path\n"
             f"Plan block {t0:%a %b %d %H:%M}-{t1:%H:%M} ({int((r['end'] - r['start']) / 60)} min): {r['title']}\n"
             + (f"Notes: {r['notes']}\n" if r["notes"] else "")

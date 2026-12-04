@@ -606,7 +606,7 @@ function showMove(uid, move, after) {
   if (!move || move.kind === "none" && !move.note) return;
   const t = $("#toast"), warn = move.kind === "none" || move.kind === "error";
   t.className = "on" + (warn ? " warn" : "");
-  t.innerHTML = `<span><b>${warn ? "Not moved" : move.kind === "combined" ? "Joined to a later block" : "Moved to free time"}</b>${esc(move.note)}</span>
+  t.innerHTML = `<span><b>${warn ? "Not moved" : move.kind === "practice" ? "Folded into practice" : move.kind === "combined" ? "Joined to a later block" : "Moved to free time"}</b>${esc(move.note)}</span>
     ${warn ? "" : `<button class="act" id="toast-undo">Undo</button>`}<button class="act" id="toast-x">✕</button>`;
   clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("on"), 14000);
   $("#toast-x").onclick = () => t.classList.remove("on");
@@ -799,7 +799,7 @@ const Plan = (() => {
       let col = mine.map(b => {
         const t0 = Math.max(b.start * 1000, +d), t1 = Math.min(b.end * 1000, +end);
         const st = state(b), mark = st === "done" ? "✓ done" : st === "missed" ? "missed" : "";
-        return `<button class="blk ${st} ${/CATCH-UP|\+ catch-up/.test(b.title) ? "catchup" : ""} ${open === b.uid ? "sel" : ""}" data-uid="${esc(b.uid)}" title="${esc(b.title)}"
+        return `<button class="blk ${st} ${/CATCH-UP|\[\+ /.test(b.title) ? "catchup" : ""} ${open === b.uid ? "sel" : ""}" data-uid="${esc(b.uid)}" title="${esc(b.title)}"
           style="top:${Math.max(0, y(t0))}px;height:${Math.max(22, y(t1) - Math.max(0, y(t0)) - 2)}px;left:${b.lane / b.n * 100}%;width:calc(${100 / b.n}% - 3px)">
           <span class="c"><span>${esc(b.course || "Study")} · ${hm(b.start)}</span><span>${mark}</span></span><span class="t">${esc(task(b))}</span></button>`;
       }).join("");
