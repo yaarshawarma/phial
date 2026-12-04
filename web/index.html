@@ -552,7 +552,7 @@ const Plan = (() => {
   const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
   const sameDay = (a, b) => a.toDateString() === b.toDateString();
   const hm = t => new Date(t * 1000).toLocaleTimeString("en-CA", { hour:"numeric", minute:"2-digit" }).replace(":00", "").replace(/\s?([ap])\.?m\.?/i, (_, x) => x.toLowerCase() + "m");
-  // "STUDY · ECON 4140 · LEARN Topic 6 ARCH…" -> "LEARN Topic 6 ARCH…"
+  // "STUDY · MATH 1010 · Related rates practice" -> "Related rates practice"
   const task = b => b.title.replace(/^STUDY\s*·\s*/i, "").replace(b.course ? new RegExp("^" + b.course + "\\s*·\\s*") : /^$/, "");
   const state = b => b.status || (b.end * 1000 < Date.now() ? "behind" : "");
 
