@@ -182,20 +182,60 @@ h3.head::after { content:""; flex:1; height:1px; background:var(--shade); }
 .ctitle .when b { color:var(--spirit); font-weight:500; } .ctitle .when b.soon { color:var(--ember); }
 .ctitle .fmt { color:var(--dim); font-size:15px; max-width:560px; margin:4px auto 0; }
 .ctitle .weak { color:var(--ember); font-style:italic; font-size:15px; margin-top:6px; }
-.starters button { display:flex; gap:14px; width:100%; padding:11px 4px; border-bottom:1px solid rgba(232,228,216,.06); color:var(--ash); transition:color .15s; }
-.starters button::before { content:"❯"; color:var(--dim); font-size:13px; padding-top:3px; transition:color .15s; }
-.starters button:hover { color:var(--ink); }
-.starters button:hover::before { color:var(--spirit); }
+.ctitle .hc { color:var(--hue, var(--ink)); }
+/* course header: the days left big, the date, the final's format as chips */
+.chero { display:flex; align-items:center; justify-content:center; gap:26px; margin:18px auto 6px; text-align:left; }
+.chero .big { display:flex; flex-direction:column; align-items:center; padding-right:26px; border-right:1px solid var(--shade); }
+.chero .big b { font:600 46px/1 var(--cap); color:var(--hue, var(--spirit)); } .chero .big b.soon { color:var(--ember); }
+.chero .big span { font-size:13.5px; color:var(--dim); font-style:italic; margin-top:4px; }
+.cmeta { max-width:440px; }
+.cwhen { font-size:16px; color:var(--ink); }
+.fchips { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+.fchips span { font-size:13px; color:var(--ash); padding:2px 10px; border-radius:999px; background:rgba(232,228,216,.05); }
+.cfine { font-size:13px; color:var(--dim); margin-top:8px; }
+/* phase and topics, side by side */
+.cgrid { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:24px 0 10px; }
+.cpanel { padding:14px 16px; border-radius:12px; background:rgba(232,228,216,.025); border:1px solid rgba(232,228,216,.07); }
+.plabel { font:10.5px var(--cap); letter-spacing:.16em; text-transform:uppercase; color:var(--dim); margin-bottom:10px; }
+.stepper { display:flex; justify-content:space-between; position:relative; }
+.stepper::before { content:""; position:absolute; left:6px; right:6px; top:5px; height:1px; background:var(--shade); }
+.sp { position:relative; display:flex; flex-direction:column; align-items:center; gap:6px; font-size:12.5px; color:var(--dim); flex:1; }
+.sp:first-child { align-items:flex-start; } .sp:last-child { align-items:flex-end; }
+.sp i { width:11px; height:11px; border-radius:50%; background:var(--abyss); border:1px solid var(--shade); }
+.sp.past i { background:var(--spirit-dim); border-color:var(--spirit-dim); }
+.sp.now { color:var(--spirit); } .sp.now i { background:var(--spirit); border-color:var(--spirit); box-shadow:0 0 10px var(--spirit); }
+.spwhy { font-size:14px; color:var(--ash); margin-top:12px; line-height:1.4; }
+.mbar { display:flex; height:10px; border-radius:5px; overflow:hidden; gap:2px; background:rgba(232,228,216,.04); }
+.m-due { background:var(--ember); } .m-later { background:var(--spirit-dim); } .m-sec { background:var(--spirit); }
+.mkey { display:flex; gap:14px; margin-top:9px; font-size:13px; color:var(--dim); }
+.mkey i { display:inline-block; width:8px; height:8px; border-radius:2px; margin-right:6px; }
+.mchips { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
+.mchips span { font-size:13px; color:var(--ember); padding:2px 10px; border-radius:999px; border:1px solid rgba(217,160,102,.35); }
+.mastery.empty { font-size:14px; color:var(--dim); font-style:italic; }
+/* the next step on the path, one line */
+.nextcard { display:flex; align-items:center; gap:12px; padding:12px 16px; border-radius:12px; border:1px solid var(--spirit-dim); background:rgba(169,214,229,.035); margin-top:10px; }
+.nextcard[hidden] { display:none; }
+.nextcard .plabel { margin:0; color:var(--spirit); }
+.nx-h { font-size:16px; color:var(--ink); flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.nx-m { font-size:13.5px; color:var(--dim); font-style:italic; white-space:nowrap; }
+.nextcard .pgo { opacity:1; }
+@media (max-width: 1000px) { .cgrid { grid-template-columns:1fr; } }
+.starters { display:flex; flex-wrap:wrap; gap:8px; margin-top:6px; }
+.starters button { font-size:14.5px; color:var(--ash); padding:6px 14px; border:1px solid var(--shade); border-radius:999px; text-align:left; transition:all .2s; }
+.starters button:hover { color:var(--ink); border-color:rgba(232,228,216,.3); background:rgba(232,228,216,.03); }
 
-.modes { margin-top:4px; }
-.mode { display:grid; grid-template-columns:150px 1fr auto; gap:18px; width:100%; padding:12px 4px; border-bottom:1px solid rgba(232,228,216,.06); align-items:baseline; transition:background .15s; }
-.mode:hover { background:rgba(232,228,216,.03); }
+/* ways to study: a grid of tiles, icon + name + one line; the research behind each is in its tooltip */
+.modes { display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:10px; margin-top:6px; }
+.mode { position:relative; display:flex; flex-direction:column; align-items:flex-start; gap:4px; text-align:left; padding:16px 16px 14px;
+        border-radius:12px; background:rgba(232,228,216,.025); border:1px solid rgba(232,228,216,.07); transition:background .2s, border-color .2s, transform .2s; }
+.mode:hover { background:rgba(232,228,216,.05); transform:translateY(-2px); }
+.mode .mi { color:var(--ash); margin-bottom:6px; } .mode:hover .mi { color:var(--spirit); }
 .mode .nm { font:13px var(--cap); letter-spacing:.14em; text-transform:uppercase; color:var(--ink); }
-.mode .why { font-size:15px; color:var(--dim); line-height:1.4; }
-.mode .why i { color:var(--ash); font-style:normal; }
-.mode .n { font-size:14px; color:var(--spirit); white-space:nowrap; }
-.mode .n.hot { color:var(--ember); }
-.mode:hover .nm { color:var(--spirit); }
+.mode .why { font-size:14.5px; color:var(--dim); line-height:1.35; }
+.mode .badge { position:absolute; top:14px; right:14px; min-width:22px; height:22px; padding:0 6px; border-radius:11px; background:var(--ember); color:var(--abyss); font-size:13px; display:flex; align-items:center; justify-content:center; }
+.mode .suits { margin-top:6px; font:10px var(--cap); letter-spacing:.12em; text-transform:uppercase; color:var(--spirit); }
+.mode.rec { border-color:var(--spirit-dim); background:rgba(169,214,229,.035); }
+.mode.rec .mi { color:var(--spirit); }
 .plan .item { display:grid; grid-template-columns:1fr auto; gap:16px; width:100%; padding:11px 0; border-bottom:1px solid rgba(232,228,216,.06); align-items:baseline; }
 .plan .item .code { font:13.5px var(--cap); letter-spacing:.12em; }
 .plan .item .why { color:var(--dim); font-size:15px; }
@@ -402,11 +442,7 @@ main.reading #flies { opacity:.45; } main.reading .dust { opacity:.5; } main.rea
 .stepbar .act { font-size:11px; padding:0; }
 .stepbar .act.on.done { color:var(--spirit); } .stepbar .act.on.missed { color:var(--ember); }
 .stepbar.done { border-left-color:var(--dim); }
-.coursepath { margin:6px 0 22px; padding:12px 0; border-top:1px solid var(--shade); border-bottom:1px solid var(--shade); font-size:15.5px; color:var(--ash); }
-.coursepath b { font:11.5px var(--cap); letter-spacing:.14em; text-transform:uppercase; color:var(--spirit); font-weight:400; }
-.coursepath .next { margin-top:6px; display:flex; justify-content:space-between; gap:20px; align-items:baseline; }
-.mode.rec { border-color:var(--spirit-dim); }
-.mode.rec .nm::after { content:" ◆ suits this phase"; font:10.5px var(--cap); letter-spacing:.1em; color:var(--spirit); }
+
 #blk .method { margin-top:16px; padding-top:12px; border-top:1px solid var(--shade); }
 #blk .method b { font:11.5px var(--cap); letter-spacing:.14em; text-transform:uppercase; color:var(--spirit); font-weight:400; }
 #blk .method p { margin:4px 0 0; font-size:14.5px; color:var(--ash); font-style:italic; }
@@ -512,13 +548,20 @@ const words = n => NUM[n] ?? String(n);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c]));
 const QUIZ = "Quiz me: one question at a time, weighted to my due topics and what's on the final.";
 // The study modes, each from design/research.md. "fill" modes put a prefix in the box for you to name a topic.
+const IC = (d) => `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 const MODES = [
-  { name:"Review due", send:"Review: my due topics", why:"Topics you missed or haven't locked in, back on schedule. <i>Successive relearning raised exam grades by a letter.</i>" },
-  { name:"Mixed quiz", send:"Mixed quiz", why:"Questions that switch topic every time, so you learn to spot which method applies. <i>Interleaving: 38% → 61% in a classroom trial.</i>" },
-  { name:"Blurt", fill:"Blurt: ", why:"Write everything you remember on a topic, notes closed; Phial finds the gaps. <i>Free recall is practice testing.</i>" },
-  { name:"Teach me", fill:"Teach me: ", why:"A worked example from your prof's materials, then one with blanks, then one on your own. <i>Faded worked examples.</i>" },
-  { name:"Pretest me", fill:"Pretest me: ", why:"Three questions before you study a new topic, then the lesson. <i>Guessing first helps it stick.</i>" },
-  { name:"Mock exam", send:"Mock exam", why:"A short timed paper in your final's format, closed book, marked at the end. <i>Practice under test conditions.</i>" },
+  { name:"Review due", send:"Review: my due topics", short:"What's due, back on schedule", icon:IC('<path d="M4 12a8 8 0 1 0 2.3-5.6M4 4v4h4"/>'),
+    why:"Topics you missed or haven't locked in, back on schedule. Successive relearning raised exam grades by a letter." },
+  { name:"Mixed quiz", send:"Mixed quiz", short:"Switch topics, spot the method", icon:IC('<path d="M4 7h3l10 10h3M4 17h3l3-3M14 10l3-3h3M18 5l2 2-2 2M18 15l2 2-2 2"/>'),
+    why:"Questions that switch topic every time, so you learn to spot which method applies. Interleaving: 38% to 61% in a classroom trial." },
+  { name:"Blurt", fill:"Blurt: ", short:"Recall a topic, notes closed", icon:IC('<path d="M5 19l1-4 10-10 3 3-10 10zM14 7l3 3"/>'),
+    why:"Write everything you remember on a topic, notes closed; Phial finds the gaps. Free recall is practice testing." },
+  { name:"Teach me", fill:"Teach me: ", short:"Worked example, then your turn", icon:IC('<path d="M3 8l9-4 9 4-9 4zM7 10v5c3 2 7 2 10 0v-5"/>'),
+    why:"A worked example from your prof's materials, then one with blanks, then one on your own. Faded worked examples." },
+  { name:"Pretest me", fill:"Pretest me: ", short:"Guess first, then the lesson", icon:IC('<path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/><circle cx="12" cy="12" r="9"/>'),
+    why:"Three questions before you study a new topic, then the lesson. Guessing first helps it stick." },
+  { name:"Mock exam", send:"Mock exam", short:"A timed paper, final's format", icon:IC('<path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9"/>'),
+    why:"A short timed paper in your final's format, closed book, marked at the end. Practice under test conditions." },
 ];
 function runMode(m) {
   if (m.send) return ask(m.send);
@@ -684,11 +727,23 @@ function showCourse(code) {
   const list = (courses.find(c => c.code === code)?.starters || []).concat(STARTERS).slice(0, 4);
   const due = c.review.due.length;
   const ph = phaseOf(c), rec = { "Learn": ["Pretest me", "Teach me"], "Practise": ["Mixed quiz", "Review due"], "Exam-ready": ["Mock exam", "Review due"], "Exam day": ["Review due"] }[ph?.name] || [];
-  $("#inner").innerHTML = courseHead(c) + (ph ? `<div class="coursepath" id="coursepath"><b>${ph.name}</b> · ${ph.days === 0 ? "the final is today" : `${ph.days} day${ph.days === 1 ? "" : "s"} to the final`}: ${ph.why}.<div class="next" id="course-next"></div></div>` : "") +
-    `<h3 class="head">Ways to study</h3><div class="modes">${MODES.map((m, i) => `<button class="mode ${rec.includes(m.name) ? "rec" : ""}" data-i="${i}"><span class="nm">${m.name}</span><span class="why">${m.why}</span>
-      <span class="n ${i === 0 && due ? "hot" : ""}">${i === 0 ? (due ? `${due} due` : "none due") : ""}</span></button>`).join("")}</div>
-     <h3 class="head">Or ask about</h3><div class="starters">${list.map(s => `<button>${esc(s)}</button>`).join("")}</div>
-     <div class="hint" style="margin-top:22px">…or type your own question below.</div>`;
+  const order = ["Learn", "Practise", "Exam-ready", "Exam day"], at = order.indexOf(ph?.name);
+  const stepper = ph ? `<div class="stepper">${order.map((n, k) => `<span class="sp ${k < at ? "past" : k === at ? "now" : ""}"><i></i>${n}</span>`).join("")}</div>
+    <div class="spwhy">${esc(ph.why[0].toUpperCase() + ph.why.slice(1))}.</div>` : "";
+  const sec = c.review.secure.length, later = c.review.later.length;
+  const total = due + later + sec;
+  const mastery = total ? `<div class="mastery" title="Topics you've been quizzed on">
+      <div class="mbar">${due ? `<span class="m-due" style="flex:${due}"></span>` : ""}${later ? `<span class="m-later" style="flex:${later}"></span>` : ""}${sec ? `<span class="m-sec" style="flex:${sec}"></span>` : ""}</div>
+      <div class="mkey"><span><i class="m-due"></i>${due} due</span><span><i class="m-later"></i>${later} coming back</span><span><i class="m-sec"></i>${sec} secure</span></div>
+      ${c.weak.length ? `<div class="mchips">${c.weak.slice(0, 4).map(w => `<span>${esc(w.topic)}</span>`).join("")}</div>` : ""}</div>`
+    : `<div class="mastery empty">Not tested yet: a mixed quiz shows where you stand.</div>`;
+  $("#inner").innerHTML = courseHead(c) + `<div class="cgrid"><div class="cpanel"><div class="plabel">Phase</div>${stepper}</div>
+      <div class="cpanel"><div class="plabel">Your topics</div>${mastery}</div></div>
+    <div class="nextcard" id="course-next" hidden></div>
+    <h3 class="head">Ways to study</h3><div class="modes">${MODES.map((m, i) => `<button class="mode ${rec.includes(m.name) ? "rec" : ""}" data-i="${i}" title="${esc(m.why)}">
+      <span class="mi">${m.icon}</span><span class="nm">${m.name}</span><span class="why">${m.short}</span>
+      ${i === 0 && due ? `<span class="badge">${due}</span>` : ""}${rec.includes(m.name) ? `<span class="suits">suits now</span>` : ""}</button>`).join("")}</div>
+    <h3 class="head">Or ask about</h3><div class="starters">${list.map(s => `<button>${esc(s)}</button>`).join("")}</div>`;
   document.querySelectorAll(".mode").forEach(b => b.onclick = () => runMode(MODES[b.dataset.i]));
   Path.courseNext(code);
   document.querySelectorAll(".starters button").forEach(b => b.onclick = () => ask(b.textContent));
@@ -698,11 +753,17 @@ function showCourse(code) {
 
 function courseHead(c, compact) {
   const d = daysTo(c.exam);
-  return `<div class="ctitle"><svg class="flour center" width="${compact ? 180 : 240}" height="${compact ? 18 : 24}"><use href="#fl"/></svg>
-    <h1>${c.code} · ${esc(c.name)}</h1>
-    <div class="when">Final ${when(c.exam)} · <b class="${d !== null && d <= 3 ? "soon" : ""}">${daysText(d)}</b></div>
-    ${compact ? "" : `<div class="fmt">${esc(formatLine(c))}${c.prof ? " · " + esc(c.prof) : ""} · ${c.files} files</div>
-    ${c.weak.length ? `<div class="weak">due for review: ${c.weak.slice(0, 4).map(w => esc(w.topic)).join(" · ")}</div>` : ""}`}</div>`;
+  if (compact) return `<div class="ctitle"><svg class="flour center" width="180" height="18"><use href="#fl"/></svg>
+    <h1>${c.code} · ${esc(c.name)}</h1><div class="when">Final ${when(c.exam)} · <b class="${d !== null && d <= 3 ? "soon" : ""}">${daysText(d)}</b></div></div>`;
+  const chips = formatLine(c).replace(/\.$/, "").split(/[;,]\s*|\.\s+/).map(x => x.trim()).filter(Boolean);
+  return `<div class="ctitle" style="--hue:${hue(c.code)}"><svg class="flour center" width="240" height="24"><use href="#fl"/></svg>
+    <h1><span class="hc">${c.code}</span> · ${esc(c.name)}</h1>
+    <div class="chero">
+      <div class="big"><b class="${d !== null && d <= 3 ? "soon" : ""}">${d === null ? "✓" : d === 0 ? "Today" : d}</b><span>${d === null ? "written" : d === 0 ? "" : d === 1 ? "day left" : "days left"}</span></div>
+      <div class="cmeta"><div class="cwhen">${when(c.exam)}</div>
+        <div class="fchips">${chips.slice(0, 6).map(x => `<span>${esc(x)}</span>`).join("")}</div>
+        <div class="cfine">${c.prof ? esc(c.prof) + " · " : ""}${c.files} files</div></div>
+    </div></div>`;
 }
 
 async function showChat(id) {
@@ -858,8 +919,10 @@ const Path = (() => {
     const box = $("#course-next");
     if (!box || !next) return;
     const st = { ...next, key: next.uid, kind: "block", task: next.title };
-    box.innerHTML = `<span>Next on your path: <b>${esc(next.label)}</b> · ${fmtDate(next.start * 1000, { weekday:"short" })} ${hm(next.start)} · ${esc(task(st).slice(0, 90))}${task(st).length > 90 ? "…" : ""}</span>
-      <button class="act go" id="course-go">${next.chats.length ? "Continue" : "Start"}</button>`;
+    box.hidden = false; box.style.setProperty("--hue", hue(code));
+    box.innerHTML = `<span class="plabel">Next</span><span class="pdot"></span><span class="nx-h">${esc(head(st))}</span>
+      <span class="nx-m">${esc(next.label.toLowerCase())} · ${fmtDate(next.start * 1000, { weekday:"short" })} ${hm(next.start)}</span>
+      <button class="pgo" id="course-go">${next.chats.length ? "Continue" : "Start"}</button>`;
     $("#course-go").onclick = () => start(st);
   }
 
