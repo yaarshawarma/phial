@@ -10,6 +10,11 @@ are secure, mixed quizzes, confidence ratings, attempt-first hints, and timed mo
 session with a two-minute recall, and can play a YouTube video or playlist of your choice while you focus
 (`"music"` in `config.json`; it pauses for rests, with Off and Mute next to the timer).
 
+If you plan study blocks in Apple Calendar, name that calendar in `config.json` (`"calendar"`). Phial shows them
+as a week view (and today's on Home), where you tick each block done or missed and open it to see the full task or
+study it with the tutor. The tutor is told which blocks you're behind on. Calendar stays where you plan; Phial
+re-reads it every ten minutes or when you press Sync (the first time, macOS asks to let Phial read Calendar).
+
 ## Set up
 You need macOS, [uv](https://docs.astral.sh/uv/) and a signed-in [Claude Code](https://claude.com/claude-code)
 (Phial uses its login).

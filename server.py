@@ -23,7 +23,7 @@ from starlette.responses import FileResponse, JSONResponse, Response, StreamingR
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
-from config import ABOUT, COURSES, COURSES_ROOT, MUSIC, NAME, STARTERS
+from config import ABOUT, CALENDAR, COURSES, COURSES_ROOT, MUSIC, NAME, STARTERS
 
 ROOT = pathlib.Path(__file__).resolve().parent
 LIBRARY = ROOT / "library"
@@ -50,6 +50,8 @@ def db() -> sqlite3.Connection:
                                           status text, created real);
         create table if not exists quiz (id integer primary key, course text, topic text, correct integer,
                                          note text, at real);
+        create table if not exists blocks (uid text primary key, title text, course text, start real, end real,
+                                           notes text, status text, marked real);
         create table if not exists pomodoros (id integer primary key, chat_id text, course text, kind text,
                                               minutes real, started real, ended real);
     """)
@@ -171,6 +173,69 @@ def guard_for(course: str):
     return check, hook
 
 
+# ---------- the study plan: blocks from an Apple Calendar (config.json "calendar"), checked off here ----------
+# The calendar stays the place to plan; Phial copies it (JavaScript for Automation, a few seconds) and keeps only
+# whether each block was done or missed, by the event's id, so moving a block in Calendar keeps its tick.
+CAL_JS = """function run(argv) { const ev = Application("Calendar").calendars.byName(argv[0]).events;
+  const id = ev.uid(), t = ev.summary(), s = ev.startDate(), e = ev.endDate(), d = ev.description();
+  return JSON.stringify(id.map((u, i) => ({uid: u, title: t[i], start: s[i].getTime() / 1000, end: e[i].getTime() / 1000,
+                                           notes: d[i] || ""}))); }"""
+plan_state = {"synced": 0.0, "error": "", "task": None}
+
+
+def block_course(title: str) -> str:
+    return next((code for code in COURSES if code in title), "")
+
+
+async def sync_plan() -> dict:
+    if not CALENDAR:
+        return {"ok": False, "error": 'No calendar set: add "calendar": "<name>" to config.json.'}
+    proc = await asyncio.create_subprocess_exec("osascript", "-l", "JavaScript", "-e", CAL_JS, CALENDAR,
+                                                stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+    try:
+        out, err = await asyncio.wait_for(proc.communicate(), 90)
+    except TimeoutError:
+        proc.kill()
+        out, err = b"", b"Calendar took too long to answer."
+    if proc.returncode != 0 or not out:
+        plan_state["error"] = err.decode().strip()[-300:] or "Calendar didn't answer."
+        return {"ok": False, "error": plan_state["error"]}
+    events = json.loads(out)
+    conn = db()
+    conn.executemany("""insert into blocks (uid, title, course, start, end, notes) values (?, ?, ?, ?, ?, ?)
+                        on conflict(uid) do update set title = excluded.title, course = excluded.course,
+                        start = excluded.start, end = excluded.end, notes = excluded.notes""",
+                     [(e["uid"], e["title"], block_course(e["title"]), e["start"], e["end"], e["notes"]) for e in events])
+    conn.execute(f"delete from blocks where uid not in ({','.join('?' * len(events))})", [e["uid"] for e in events])
+    conn.commit()
+    plan_state.update(synced=time.time(), error="")
+    return {"ok": True, "blocks": len(events)}
+
+
+def sync_soon():  # in the background, at most every ten minutes
+    task = plan_state["task"]
+    if CALENDAR and time.time() - plan_state["synced"] > 600 and not (task and not task.done()):
+        plan_state["task"] = asyncio.create_task(sync_plan())
+
+
+def plan_lines(course: str) -> str:
+    now = datetime.datetime.now()
+    day = now.replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
+    rows = db().execute("select title, start, end, status from blocks where course = ? and start >= ? and start < ? "
+                        "order by start", (course, day - 7 * 86400, day + 2 * 86400)).fetchall()
+    if not rows:
+        return ""
+    def fmt(r):
+        t = datetime.datetime.fromtimestamp(r["start"])
+        return f"- {t:%a %b %d %H:%M}: {r['title'].removeprefix('STUDY · ').removeprefix(course + ' · ')[:220]}"
+    behind = [fmt(r) for r in rows if r["end"] < now.timestamp() and r["status"] != "done"]
+    ahead = [fmt(r) for r in rows if r["end"] >= now.timestamp()]
+    return ("\n# Study plan (from their calendar)\n"
+            + ("Missed or not ticked off this past week (fit these into practice when relevant):\n"
+               + "\n".join(behind[-6:]) + "\n" if behind else "")
+            + ("Next blocks:\n" + "\n".join(ahead[:3]) + "\n" if ahead else ""))
+
+
 # ---------- the prompt, in layers: rules, then the course, then where the student stands ----------
 def rules_text(course: str) -> str:
     """rules/<course>.md: the final's date (an `exam:` line), format and traps. See rules/examples/."""
@@ -206,7 +271,7 @@ def prompt(course: str) -> str:
             f"`{LIBRARY / course}` (start with CATALOG.md). `{LIBRARY / '_shared'}` has notes that cover "
             f"every course.\n\n# {NAME}'s review schedule in {course}\nDue now (review these first):\n{due}\n"
             f"Coming back later (don't drill yet unless asked):\n{later}\nSecure: {secure}\n"
-            f"Calibration (right when sure/unsure/guessing): {cal_text}\n")
+            f"Calibration (right when sure/unsure/guessing): {cal_text}\n" + plan_lines(course))
 
 
 def options(course: str, resume: str | None) -> ClaudeAgentOptions:
@@ -472,16 +537,41 @@ async def focus(request: Request):
     return JSONResponse(_focus_counts(request.query_params.get("course"), request.query_params.get("chat_id")))
 
 
+async def plan(request: Request):
+    q = request.query_params
+    sync_soon()
+    rows = db().execute("select * from blocks where start < ? and end > ? order by start",
+                        (float(q.get("to", 9e12)), float(q.get("from", 0)))).fetchall()
+    return JSONResponse({"calendar": CALENDAR, "synced": plan_state["synced"], "error": plan_state["error"],
+                         "blocks": [dict(r) for r in rows]})
+
+
+async def plan_sync(_):
+    return JSONResponse(await sync_plan())
+
+
+async def plan_mark(request: Request):
+    body = await request.json()
+    status = body.get("status") if body.get("status") in ("done", "missed") else None
+    conn = db()
+    conn.execute("update blocks set status = ?, marked = ? where uid = ?", (status, time.time(), body.get("uid")))
+    conn.commit()
+    return JSONResponse({"ok": True, "status": status})
+
+
 @contextlib.asynccontextmanager
 async def lifespan(_app):
     conn = db()  # answers cut off by a restart say so
     conn.execute("update turns set status = 'interrupted' where status = 'streaming'")
     conn.commit()
+    sync_soon()
     yield
 
 
 app = Starlette(routes=[
-    Route("/", page), Route("/c/{id}", page), Route("/course/{code}", page),
+    Route("/", page), Route("/c/{id}", page), Route("/course/{code}", page), Route("/plan", page),
+    Route("/api/plan", plan), Route("/api/plan/sync", plan_sync, methods=["POST"]),
+    Route("/api/plan/mark", plan_mark, methods=["POST"]),
     Route("/api/courses", courses), Route("/api/chats", chats), Route("/api/chats/{id}", chat),
     Route("/api/chats/{id}", delete_chat, methods=["DELETE"]),
     Route("/api/ask", ask, methods=["POST"]), Route("/api/chats/{id}/live", live),

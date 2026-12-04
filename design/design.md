@@ -38,7 +38,8 @@ An original look, inspired by the hand-inked, melancholy-underground mood of 2D 
 ## Pages and navigation
 - **Home (`/`):** greeting and date, the next final as a big Spirit countdown with "Study" and "Quiz me", today's focus and quiz numbers, "The road to the finals" (one hairline with a diamond per exam: date, format, weak topics, days left), and recent chats.
 - **Course (`/course/<code>`):** exam date, format, professor and weak topics, then "Start with" questions as ruled rows. **Chat (`/c/<id>`):** a compact course title, then the conversation.
-- **Sidebar, left-aligned:** Home, Courses (code, days left, name), Past chats (only this course's while inside one; "Show all"), the focus timer pinned at the bottom. A top bar carries breadcrumbs (Home ◆ course ◆ chat) and "+ New chat".
+- **Study plan (`/plan`):** a week of calendar blocks on an hour grid, like a desk calendar. Each block is a hairline frame with a left rule: Ink coming up, Spirit done, Ember missed, a dashed Ember rule for past and not ticked; finals in Ember. Clicking one opens a side panel with the full task, notes, the two ticks and "Study this with Phial". Home lists today's blocks with the same ticks.
+- **Sidebar, left-aligned:** Home, Study plan (with blocks left today), Courses (code, days left, name), Past chats (only this course's while inside one; "Show all"), the focus timer pinned at the bottom. A top bar carries breadcrumbs (Home ◆ course ◆ chat) and "+ New chat".
 - Plain words for labels: "Past chats", not themed jargon. Secondary text is `#a3a9ae`, tertiary `#6f767c`; no text below 11px.
 
 ## Banned (don't drift back to these)
