@@ -1083,13 +1083,18 @@ const Plan = (() => {
     $("#pl-next").onclick = () => { weekStart = addDays(weekStart, 7); load(); };
     $("#pl-today").onclick = () => { weekStart = monday(new Date()); load(); };
     // a sideways swipe on the trackpad (or ← →) moves a week, like Calendar
-    const grid = $(".pl-grid"); let swipe = 0, resting = 0;
+    // one deliberate swipe = one week: it needs a long sideways push, and nothing more counts until your fingers stop
+    // (the gap between wheel events), so the trackpad's momentum can't carry it on
+    const grid = $(".pl-grid"); let swipe = 0, last = 0, spent = false;
     grid.addEventListener("wheel", e => {
-      if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
+      const t = Date.now();
+      if (t - last > 300) { swipe = 0; spent = false; }      // a new gesture
+      last = t;
+      if (Math.abs(e.deltaX) < 2 * Math.abs(e.deltaY)) return; // mostly vertical: just scroll the day
       e.preventDefault();
-      if (Date.now() < resting) return;
+      if (spent) return;
       swipe += e.deltaX;
-      if (Math.abs(swipe) > 90) { step(swipe > 0 ? 1 : -1); swipe = 0; resting = Date.now() + 700; }
+      if (Math.abs(swipe) > 320) { step(swipe > 0 ? 1 : -1); spent = true; }
     }, { passive: false });
     document.querySelectorAll(".blk[data-uid]").forEach(el => el.onclick = () => detail(el.dataset.uid));
   }
