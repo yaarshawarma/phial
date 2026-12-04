@@ -57,37 +57,49 @@ aside { position:relative; z-index:2; display:flex; flex-direction:column; min-h
 .course.on .nm { color:var(--ash); }
 .chat { display:flex; gap:10px; align-items:baseline; font-size:15px; line-height:1.35; padding:6px 10px; }
 .chat .t { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.chat .del { display:none; color:var(--dim); font-size:15px; line-height:1; padding:0 2px; cursor:pointer; }
+.chat .del:hover { color:var(--blight); }
+.chat:hover .del { display:inline; } .chat:hover .c { display:none; }
 .chat .c { font:10.5px var(--cap); letter-spacing:.1em; color:var(--dim); white-space:nowrap; }
 .none { color:var(--dim); font-style:italic; font-size:14.5px; padding:4px 10px; }
 #more { font-size:14px; color:var(--dim); padding:4px 10px; font-style:italic; }
 #more:hover { color:var(--ink); }
 
-.timer { border-top:1px solid var(--shade); padding:14px 18px 16px; display:grid; grid-template-columns:62px 1fr; gap:4px 14px; align-items:center;
-         background:rgba(7,9,13,.6); }
-#vessel { width:62px; height:64px; display:block; overflow:visible; grid-row:span 2; }
+/* the focus timer: the glass and the time on top, one clear Start, small icons for the rest, music on its own line */
+.timer { border-top:1px solid var(--shade); padding:16px 18px 14px; background:rgba(7,9,13,.6); display:flex; flex-direction:column; gap:12px; }
+.t-top { display:flex; align-items:center; gap:14px; }
+#vessel { width:50px; height:52px; flex:none; display:block; overflow:visible; }
 #vessel .liquid { fill:var(--spirit); transition:y 1s linear, opacity .6s; }
 #vessel .wave { transition:transform 1s linear; }
 body.running #vessel .liquid { filter:drop-shadow(0 0 5px rgba(169,214,229,.4)); }
 body.running #vessel .wave path { animation:sway 6s ease-in-out infinite alternate; }
 body.resting #vessel .liquid { opacity:.42; }
-.tline { display:flex; align-items:baseline; gap:10px; }
-#clock { font:22px var(--cap); letter-spacing:.08em; font-variant-numeric:tabular-nums; }
-#phase { font-size:13.5px; color:var(--ash); font-style:italic; }
-.controls { display:flex; gap:14px; align-items:baseline; }
-.controls .act { font-size:11.5px; padding:2px 0; }
-#t-go { color:var(--spirit); }
-.tfoot { grid-column:1 / -1; display:flex; justify-content:space-between; align-items:baseline; margin-top:6px; font-size:13.5px; color:var(--dim); }
-#seals { color:var(--spirit); font-size:11px; letter-spacing:6px; }
-#seals i { font-style:normal; opacity:.28; } #seals i.on { opacity:1; }
+.t-read { min-width:0; }
+#clock { font:28px/1.05 var(--cap); letter-spacing:.06em; font-variant-numeric:tabular-nums; }
+.t-sub { display:flex; align-items:center; gap:10px; margin-top:3px; font-size:14px; color:var(--ash); font-style:italic; }
+#seals { color:var(--spirit); font-size:8px; letter-spacing:4px; font-style:normal; }
+#seals i { font-style:normal; opacity:.25; } #seals i.on { opacity:1; }
+.t-ctl { display:flex; align-items:center; gap:6px; }
+.pill { font:12px var(--cap); letter-spacing:.16em; text-transform:uppercase; color:var(--spirit); padding:6px 16px;
+        border:1px solid var(--spirit-dim); border-radius:999px; margin-right:4px; transition:background .2s, border-color .2s; }
+.pill:hover { background:rgba(169,214,229,.07); border-color:var(--spirit); }
+.ico { color:var(--dim); width:28px; height:28px; display:inline-flex; align-items:center; justify-content:center; border-radius:50%; flex:none; transition:color .2s, background .2s; }
+.ico:hover { color:var(--ink); background:rgba(232,228,216,.05); }
+.ico[hidden] { display:none; }
+.lengths { margin-left:auto; display:flex; align-items:baseline; gap:3px; font-size:13.5px; color:var(--dim); }
+.lengths i { font-style:normal; } .lengths i:last-child { margin-left:3px; }
 .lengths button { color:var(--ash); border-bottom:1px dotted var(--shade); }
 .lengths button:hover { color:var(--ink); }
-.music { grid-column:1 / -1; display:flex; gap:14px; align-items:baseline; margin-top:6px; font-size:13.5px; color:var(--dim); }
-.music .act { font-size:11px; padding:0; }
-.music .act.on { color:var(--spirit); }
+.t-tally { font-size:13px; color:var(--dim); font-style:normal; white-space:nowrap; }
+.music { display:flex; align-items:center; gap:2px; padding-top:10px; border-top:1px solid rgba(232,228,216,.07); }
+.music[hidden] { display:none; }
+#m-play { color:var(--ash); margin-left:-6px; } #m-play.on { color:var(--spirit); }
+#m-title { flex:1; min-width:0; font-size:13.5px; font-style:italic; color:var(--dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; padding:0 4px; }
+#m-title.playing { color:var(--ash); }
+.auto { font:10.5px var(--cap); letter-spacing:.14em; text-transform:uppercase; color:var(--dim); padding:3px 7px; border:1px solid var(--shade); border-radius:999px; margin-left:4px; }
+.auto.on { color:var(--spirit); border-color:var(--spirit-dim); }
 /* the player itself is kept out of sight: Phial shows only the track name and its own controls */
 #m-frame { position:fixed; left:-10000px; top:0; width:240px; height:135px; pointer-events:none; }
-#m-title { grid-column:1 / -1; font-size:13px; font-style:italic; color:var(--dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:2px; }
-#m-title.playing { color:var(--ash); }
 
 /* ---------- main hall ---------- */
 main { position:relative; display:flex; flex-direction:column; height:100vh; min-width:0;
@@ -409,7 +421,8 @@ main.reading #flies { opacity:.45; } main.reading .dust { opacity:.5; } main.rea
     <div id="chats"></div>
   </nav>
   <!-- the focus timer: a pomodoro per study session. The glass fills with light through focus and drains through a rest. -->
-  <div class="timer" title="Focus timer">
+  <div class="timer">
+   <div class="t-top">
     <svg id="vessel" viewBox="0 0 120 124" aria-hidden="true">
       <defs><clipPath id="glass"><circle cx="60" cy="66" r="41"/></clipPath></defs>
       <path d="M44 22q16-14 32 0M38 26q22 10 44 0" fill="none" stroke="#ece8dc" stroke-width="2" stroke-linecap="round"/>
@@ -420,12 +433,24 @@ main.reading #flies { opacity:.45; } main.reading .dust { opacity:.5; } main.rea
         <g class="wave" id="wave" style="transform:translateY(107px)"><path d="M-10 0q17.5-6 35 0t35 0 35 0 35 0" fill="none" stroke="#ece8dc" stroke-opacity=".55" stroke-width="2"/></g>
       </g>
     </svg>
-    <div class="tline"><span id="clock">25:00</span><span id="phase">focus</span></div>
-    <div class="controls"><button class="act" id="t-go">Start</button><button class="act" id="t-skip">Skip</button><button class="act" id="t-reset">Reset</button></div>
-    <div class="tfoot"><span id="seals" title="Focus sessions finished in this chat (a long rest after four)"></span><span class="lengths"><button id="len-focus" title="Focus length: click to change">25</button> / <button id="len-rest" title="Rest length: click to change">5</button> min</span></div>
-    <div class="tfoot" style="margin-top:0"><span id="tally"></span></div>
-    <div class="music" id="music" hidden><span>Music</span><button class="act" id="m-play" title="Play or pause the music now, with or without a focus session">Play</button><button class="act" id="m-on" title="Play your focus music during focus sessions">On</button><button class="act" id="m-mute" title="Mute the music, keep it playing">Mute</button><button class="act" id="m-next" title="Next track">Next ❯</button></div>
-    <div id="m-title" hidden></div>
+    <div class="t-read">
+      <div id="clock">25:00</div>
+      <div class="t-sub"><span id="phase">focus</span><span id="seals" title="Focus sessions finished in this round (a long rest after four)"></span><span class="t-tally" id="tally"></span></div>
+    </div>
+   </div>
+    <div class="t-ctl">
+      <button id="t-go" class="pill">Start</button>
+      <button id="t-skip" class="ico" title="Skip to the next part"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"><path d="M3.5 3.5l6.5 4.5-6.5 4.5zM12.5 3.5v9"/></svg></button>
+      <button id="t-reset" class="ico" title="Start this part again"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><path d="M3.2 8.6a5 5 0 1 0 1.6-4.3M4.6 1.8v2.8h2.8"/></svg></button>
+      <span class="lengths" title="Focus and rest minutes: click a number to change it"><button id="len-focus">25</button><i>/</i><button id="len-rest">5</button><i>min</i></span>
+    </div>
+    <div class="music" id="music" hidden>
+      <button id="m-play" class="ico" title="Play the music now"></button>
+      <div id="m-title">Focus music</div>
+      <button id="m-mute" class="ico" title="Mute"></button>
+      <button id="m-next" class="ico" title="Next track"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M2.5 4l5 4-5 4zM8.5 4l5 4-5 4z"/></svg></button>
+      <button id="m-on" class="auto" title="">Auto</button>
+    </div>
     <div id="m-frame" aria-hidden="true"><div id="m-player"></div></div>
   </div>
 </aside>
@@ -508,13 +533,35 @@ async function loadChats() {
   const list = await (await fetch("/api/chats")).json();
   // in a course, only its own chats (Show all lists the rest)
   const scoped = course && view !== "home" && !showAll;
-  const shown = (scoped ? list.filter(c => c.course === course) : list).slice(0, showAll ? 200 : 12);
-  $("#chats").innerHTML = shown.map(c => `<a class="row chat ${c.id === chatId ? "on" : ""}" href="/c/${c.id}" title="${esc(c.title)}"><span class="t">${esc(c.title)}</span><span class="c">${c.course.split(" ")[1] || c.course}</span></a>`).join("")
+  const shown = (scoped ? list.filter(c => c.course === course) : list).filter(c => !Trash.has(c.id)).slice(0, showAll ? 200 : 12);
+  $("#chats").innerHTML = shown.map(c => `<a class="row chat ${c.id === chatId ? "on" : ""}" href="/c/${c.id}" title="${esc(c.title)}"><span class="t">${esc(c.title)}</span><span class="c">${c.course.split(" ")[1] || c.course}</span><span class="del" role="button" data-id="${c.id}" title="Delete this chat">✕</span></a>`).join("")
     || `<div class="none">${scoped ? "No chats in this course yet." : "No chats yet."}</div>`;
   if (shown.length < list.length) $("#chats").insertAdjacentHTML("beforeend", `<button id="more">Show all ${list.length} chats</button>`);
   $("#more")?.addEventListener("click", () => { showAll = true; loadChats(); });
+  $("#chats").querySelectorAll(".del").forEach(d => d.onclick = e => { e.preventDefault(); e.stopPropagation(); Trash.put(d.dataset.id); });
   return list;
 }
+
+// ---------- deleting a chat: gone at once, with Undo for a few seconds before the server forgets it ----------
+const Trash = (() => {
+  const waiting = new Map();   // chat id -> timer
+  function put(id) {
+    const open = id === chatId, from = course;
+    waiting.set(id, setTimeout(() => { waiting.delete(id); fetch(`/api/chats/${id}`, { method: "DELETE" }); }, 7000));
+    if (open) go(courseUrl(from)); else loadChats();
+    const t = $("#toast");
+    t.className = "on";
+    t.innerHTML = `<span><b>Chat deleted</b>You can undo this for a few seconds.</span><button class="act" id="toast-undo">Undo</button><button class="act" id="toast-x">✕</button>`;
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("on"), 7000);
+    $("#toast-x").onclick = () => t.classList.remove("on");
+    $("#toast-undo").onclick = () => {
+      clearTimeout(waiting.get(id)); waiting.delete(id); t.classList.remove("on");
+      if (open) go(`/c/${id}`); else loadChats();
+    };
+  }
+  addEventListener("pagehide", () => waiting.forEach((_, id) => fetch(`/api/chats/${id}`, { method: "DELETE", keepalive: true })));  // closing the app still deletes
+  return { put, has: id => waiting.has(id) };
+})();
 
 // ---------- top bar ----------
 function bar() {
@@ -530,8 +577,9 @@ function bar() {
     : `<a href="/">Home</a>${sep}` + (view === "course" ? `<span class="here"><span class="code">${course}</span> · ${esc(c?.name || "")}</span>`
        : `<a href="${courseUrl(course)}" class="code">${course}</a>${sep}<span class="here">${esc(chatTitle || "New chat")}</span>`);
   $("#bar-acts").innerHTML = view === "home" ? "" :
-    `<button class="act" id="bar-new">+ New chat</button>`;
+    (view === "chat" && chatId ? `<button class="act" id="bar-del" title="Delete this chat">Delete</button>` : "") + `<button class="act" id="bar-new">+ New chat</button>`;
   $("#bar-new")?.addEventListener("click", () => go(courseUrl(course)));
+  $("#bar-del")?.addEventListener("click", () => Trash.put(chatId));
   $("#form").hidden = view === "home";
   $("main").classList.toggle("reading", view === "chat");
 }
@@ -1083,6 +1131,12 @@ function scrollDown(force) {
 // ---------- focus music: a YouTube video or playlist (config.json "music") through YouTube's own player ----------
 // It plays by itself while a focus session runs (if "On"), and pauses for rests and when paused. "Play" starts or stops it
 // by hand at any time. "On/Off" and "Mute" are remembered.
+const ICON = {
+  play: `<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M4.5 2.8v10.4L13 8z"/></svg>`,
+  pause: `<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><rect x="4" y="3" width="2.6" height="10" rx=".6"/><rect x="9.4" y="3" width="2.6" height="10" rx=".6"/></svg>`,
+  sound: `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"><path d="M2.5 6.2h2.3L8 3.5v9L4.8 9.8H2.5zM10.6 5.6a3.3 3.3 0 0 1 0 4.8M12.4 3.9a5.8 5.8 0 0 1 0 8.2"/></svg>`,
+  muted: `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"><path d="M2.5 6.2h2.3L8 3.5v9L4.8 9.8H2.5zM10.5 6l4 4M14.5 6l-4 4"/></svg>`,
+};
 const Music = (() => {
   const KEY = "phial.music";
   let pref = JSON.parse(localStorage.getItem(KEY) || '{"on":true,"muted":false}');
@@ -1097,14 +1151,14 @@ const Music = (() => {
   const save = () => localStorage.setItem(KEY, JSON.stringify(pref));
   function draw() {
     const playing = ready && player.getPlayerState() === 1;
-    $("#m-play").textContent = playing ? "Pause" : "Play"; $("#m-play").classList.toggle("on", playing);
-    $("#m-on").textContent = "Auto"; $("#m-on").classList.toggle("on", pref.on);
+    $("#m-play").innerHTML = playing ? ICON.pause : ICON.play; $("#m-play").classList.toggle("on", playing);
+    $("#m-play").title = playing ? "Pause the music" : "Play the music now";
+    $("#m-on").classList.toggle("on", pref.on);
     $("#m-on").title = pref.on ? "Music starts by itself in focus sessions; click to stop that" : "Music stays off in focus sessions unless you press Play"; $("#m-on").classList.toggle("on", pref.on);
-    $("#m-mute").textContent = pref.muted ? "Unmute" : "Mute"; $("#m-mute").hidden = !ready;
+    $("#m-mute").innerHTML = pref.muted ? ICON.muted : ICON.sound; $("#m-mute").title = pref.muted ? "Unmute" : "Mute"; $("#m-mute").hidden = !ready;
     $("#m-next").hidden = !ready;
     const title = ready ? player.getVideoData?.()?.title : "";
-    $("#m-title").hidden = !title;
-    $("#m-title").textContent = title ? `♪ ${title}` : "";
+    $("#m-title").textContent = title || "Focus music"; $("#m-title").title = title || "";
     $("#m-title").classList.toggle("playing", ready && player.getPlayerState() === 1);
   }
   function load() {   // the YouTube player API, loaded the first time music is wanted
@@ -1173,7 +1227,8 @@ const Timer = (() => {
     document.body.classList.toggle("resting", !focus);
     const n = counts.chat, round = n % 4 || (n ? 4 : 0);
     $("#seals").innerHTML = [0, 1, 2, 3].map(i => `<i class="${i < round ? "on" : ""}">◆</i>`).join("");
-    $("#tally").textContent = `${counts.today} today` + (counts.minutes_today ? ` · ${counts.minutes_today} min` : "") + (chatId ? ` · ${n} in this chat` : "");
+    $("#tally").textContent = `${counts.today} today`;
+    $("#tally").title = `${counts.today} focus sessions today` + (counts.minutes_today ? `, ${counts.minutes_today} min` : "") + (chatId ? `; ${n} in this chat` : "");
     $("#len-focus").textContent = len.focus; $("#len-rest").textContent = len.rest;
     if ($("#st-focus")) { $("#st-focus").textContent = counts.today; $("#st-min").textContent = counts.minutes_today; }
     document.title = s.endsAt ? `${fmt(Math.ceil(left))} · ${focus ? "Focus" : "Rest"} · Phial` : "Phial";
