@@ -171,23 +171,6 @@ body.folded #mini-clock.on { display:inline; }
 h3.head { font:600 12px var(--cap); letter-spacing:.22em; text-transform:uppercase; color:var(--ash); margin:40px 0 10px; display:flex; align-items:center; gap:14px; }
 h3.head::after { content:""; flex:1; height:1px; background:var(--shade); }
 /* the road: one hairline running down, a diamond at each final */
-.road { position:relative; }
-.road::before { content:""; position:absolute; left:84px; top:14px; bottom:14px; width:1px; background:var(--shade); }
-.stop { display:grid; grid-template-columns:70px 1fr auto; gap:0 30px; width:100%; padding:14px 0; position:relative; transition:background .15s; }
-.stop:hover { background:rgba(232,228,216,.03); }
-.stop::before { content:""; position:absolute; left:81px; top:23px; width:7px; height:7px; transform:rotate(45deg); background:var(--abyss); border:1px solid var(--ash); }
-.stop.first::before { background:var(--spirit); border-color:var(--spirit); }
-.stop.past { opacity:.45; }
-.stop .dt { text-align:right; }
-.stop .dt b { display:block; font:600 14px var(--cap); letter-spacing:.12em; }
-.stop .dt span { font-size:13.5px; color:var(--dim); }
-.stop .what .code { font:14px var(--cap); letter-spacing:.12em; }
-.stop .what .nm { color:var(--ash); }
-.stop .what .fmt { font-size:14.5px; color:var(--dim); line-height:1.4; margin-top:2px; }
-.stop .what .weak { font-size:14px; color:var(--ember); font-style:italic; margin-top:3px; }
-.stop .left { text-align:right; font-size:15px; color:var(--spirit); white-space:nowrap; padding-top:1px; }
-.stop .left.soon { color:var(--ember); }
-.stop .left small { display:block; font-size:13px; color:var(--dim); font-style:italic; }
 .recent .chat { padding:9px 0; border-bottom:1px solid rgba(232,228,216,.06); color:var(--ash); width:100%; }
 .recent .chat:hover { color:var(--ink); }
 .recent .chat .c { font-size:11px; }
@@ -351,27 +334,64 @@ main.reading #flies { opacity:.45; } main.reading .dust { opacity:.5; } main.rea
 .today-plan .tk .act.on.done { color:var(--spirit); } .today-plan .tk .act.on.missed { color:var(--ember); }
 .today-plan .it.done .tx { color:var(--dim); text-decoration:line-through; text-decoration-color:rgba(169,214,229,.4); }
 /* ---------- the path: today's steps in their research-backed order, shared by Home, courses, chats and the plan ---------- */
-.path { position:relative; margin-top:4px; }
-.path::before { content:""; position:absolute; left:93px; top:18px; bottom:18px; width:1px; background:var(--shade); }
-.ps { display:grid; grid-template-columns:80px 1fr auto; gap:0 30px; padding:12px 0; position:relative; }
-.ps::before { content:""; position:absolute; left:90px; top:19px; width:7px; height:7px; transform:rotate(45deg); background:var(--abyss); border:1px solid var(--ash); }
-.ps.done::before { background:var(--spirit); border-color:var(--spirit); }
-.ps.missed::before { border-color:var(--ember); background:var(--ember); }
-.ps.cur::before { border-color:var(--spirit); box-shadow:0 0 10px var(--spirit); }
-.ps.cur { background:linear-gradient(90deg, transparent 0, rgba(169,214,229,.05) 100px, transparent); }
-.ps .pt { text-align:right; font:12px var(--cap); letter-spacing:.08em; color:var(--ash); padding-top:2px; line-height:1.5; }
-.ps .pt small { display:block; font:11px var(--serif); letter-spacing:0; color:var(--dim); text-transform:none; }
-.ps .pm { font:11.5px var(--cap); letter-spacing:.14em; text-transform:uppercase; color:var(--ink); }
-.ps .pm .m { color:var(--spirit); }
-.ps.cur .pm::after { content:"  ◆ now"; color:var(--spirit); font-size:10.5px; }
-.ps .tx { font-size:15.5px; line-height:1.4; color:var(--ash); margin-top:2px; }
-.ps.done .tx { color:var(--dim); text-decoration:line-through; text-decoration-color:rgba(169,214,229,.35); }
-.ps .why { font-size:13.5px; color:var(--dim); font-style:italic; margin-top:3px; }
-.ps .pa { display:flex; flex-direction:column; align-items:flex-end; gap:4px; }
-.ps .pa .act { font-size:11px; padding:0; }
-.ps .pa .tk { display:flex; gap:12px; }
-.ps .pa .tk .act { color:var(--dim); font-size:10.5px; }
-.ps .pa .tk .act.on.done { color:var(--spirit); } .ps .pa .tk .act.on.missed { color:var(--ember); }
+/* today's path: a ribbon of the day (each block in its course's colour, a needle for now), then one quiet line per
+   step; click a step (or its piece of the ribbon) to see its full task and why */
+.ribbon { position:relative; height:46px; margin:6px 0 18px; }
+.ribbon .track { position:absolute; left:0; right:0; top:8px; height:12px; border-radius:6px; background:rgba(232,228,216,.04); }
+.ribbon .seg { position:absolute; top:8px; height:12px; border-radius:4px; background:color-mix(in srgb, var(--hue) 22%, transparent);
+               box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--hue) 55%, transparent); cursor:pointer; transition:filter .2s; }
+.ribbon .seg:hover { filter:brightness(1.4); }
+.ribbon .seg.done { background:color-mix(in srgb, var(--hue) 70%, transparent); box-shadow:none; }
+.ribbon .seg.missed { background:repeating-linear-gradient(135deg, rgba(217,160,102,.35) 0 3px, transparent 3px 6px); box-shadow:inset 0 0 0 1px rgba(217,160,102,.5); }
+.ribbon .now { position:absolute; top:2px; width:2px; height:24px; margin-left:-1px; background:var(--spirit); border-radius:1px; box-shadow:0 0 10px var(--spirit); }
+.ribbon .hr { position:absolute; top:28px; font-size:12px; color:var(--dim); transform:translateX(-50%); }
+.path { margin-top:2px; }
+.ps { display:grid; grid-template-columns:58px 1fr auto; gap:0 16px; align-items:center; padding:9px 10px; border-radius:10px; transition:background .15s; }
+.ps:hover { background:rgba(232,228,216,.025); }
+.ps.cur { background:rgba(169,214,229,.045); }
+.ps .pt { text-align:right; font-size:14px; color:var(--dim); font-variant-numeric:tabular-nums; }
+.ps.cur .pt { color:var(--spirit); }
+.pmain { display:flex; align-items:baseline; gap:12px; min-width:0; text-align:left; }
+.pdot { width:8px; height:8px; border-radius:50%; background:var(--hue); flex:none; align-self:center; box-shadow:0 0 8px color-mix(in srgb, var(--hue) 50%, transparent); }
+.ps.done .pdot { opacity:.35; }
+.pc { font:12px var(--cap); letter-spacing:.12em; color:var(--hue); flex:none; }
+.ph { font-size:16px; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; }
+.ps.done .ph { color:var(--dim); text-decoration:line-through; text-decoration-color:rgba(169,214,229,.3); }
+.ps.missed .ph { color:var(--dim); }
+.pmeta { font-size:13.5px; color:var(--dim); font-style:italic; white-space:nowrap; flex:none; }
+.pa { display:flex; align-items:center; gap:4px; }
+.tkb { width:28px; height:28px; border-radius:50%; color:var(--dim); border:1px solid transparent; font-size:13px; display:inline-flex; align-items:center; justify-content:center; transition:all .2s; }
+.tkb:hover { color:var(--ink); border-color:var(--shade); }
+.tkb.done.on { color:var(--abyss); background:var(--spirit); }
+.tkb.missed.on { color:var(--abyss); background:var(--ember); }
+.pgo { font:11px var(--cap); letter-spacing:.14em; text-transform:uppercase; color:var(--spirit); padding:5px 12px; margin-left:6px; border:1px solid var(--spirit-dim); border-radius:999px; opacity:0; transition:opacity .2s, background .2s; }
+.ps:hover .pgo, .ps.cur .pgo, .ps.open .pgo { opacity:1; }
+.pgo:hover { background:rgba(169,214,229,.08); }
+.pmore { grid-column:2 / -1; display:none; padding:6px 0 4px 20px; }
+.ps.open .pmore { display:block; }
+.pmore .tx { font-size:15px; color:var(--ash); line-height:1.45; }
+.pmore .why { font-size:13.5px; color:var(--dim); font-style:italic; margin-top:4px; line-height:1.45; }
+/* the road to the finals: a line from today to the last exam, then one card per course */
+.rl { position:relative; height:74px; margin:14px 8px 6px; }
+.rl .line { position:absolute; left:0; right:0; top:36px; height:1px; background:linear-gradient(90deg, var(--spirit-dim), var(--shade)); }
+.rl .mk { position:absolute; top:31px; width:11px; height:11px; margin-left:-5.5px; transform:rotate(45deg); background:var(--abyss); border:1.5px solid var(--hue); }
+.rl .mk.first { background:var(--hue); box-shadow:0 0 12px var(--hue); }
+.rl .lb { position:absolute; transform:translateX(-50%); font:11px var(--cap); letter-spacing:.1em; color:var(--hue); white-space:nowrap; }
+.rl .dt { position:absolute; top:50px; transform:translateX(-50%); font-size:12.5px; color:var(--dim); white-space:nowrap; }
+.rl .today { position:absolute; left:0; top:31px; width:11px; height:11px; margin-left:-5.5px; border-radius:50%; background:var(--spirit); }
+.rl .today + .dt { color:var(--spirit); }
+.cards { display:grid; grid-template-columns:repeat(auto-fit, minmax(112px, 1fr)); gap:10px; margin-top:12px; }
+.fc { display:flex; flex-direction:column; padding:14px 14px 12px; border-radius:12px; background:rgba(232,228,216,.025); border:1px solid rgba(232,228,216,.06);
+      border-top:2px solid var(--hue); transition:background .2s, transform .2s; }
+.fc:hover { background:rgba(232,228,216,.05); transform:translateY(-2px); }
+.fc .n { font:600 30px/1 var(--cap); color:var(--ink); }
+.fc .n small { font:13px var(--serif); font-style:italic; color:var(--dim); margin-left:5px; }
+.fc .code { font:12px var(--cap); letter-spacing:.12em; color:var(--hue); margin-top:10px; }
+.fc .nm { font-size:13.5px; color:var(--dim); line-height:1.3; margin-top:2px; }
+.fc .foot { display:flex; justify-content:space-between; align-items:center; margin-top:10px; font-size:12.5px; }
+.fc .ph2 { font:10px var(--cap); letter-spacing:.14em; text-transform:uppercase; color:var(--ash); }
+.fc .due { color:var(--ember); }
+.fc.past { opacity:.45; }
 .phase { font:10.5px var(--cap); letter-spacing:.14em; text-transform:uppercase; color:var(--spirit); margin-left:8px; }
 .phase.ready { color:var(--ember); }
 /* a chat that is a step: the step above the conversation */
@@ -403,7 +423,7 @@ main.reading #flies { opacity:.45; } main.reading .dust { opacity:.5; } main.rea
 .blk.catchup { border-left-style:double; border-left-width:3px; border-left-color:var(--spirit); }
 #blk .moved { margin-top:12px; font-size:14.5px; color:var(--spirit); }
 @media (prefers-reduced-motion: reduce) { .dust { display:none; } * { animation:none !important; } }
-@media (max-width: 900px) { body { grid-template-columns:240px 1fr; } #log, form, .bar { padding-left:22px; padding-right:22px; } .course .nm { display:none; } .road::before { left:64px; } .stop { grid-template-columns:52px 1fr auto; gap:0 26px; } .stop::before { left:61px; } }
+@media (max-width: 900px) { body { grid-template-columns:240px 1fr; } #log, form, .bar { padding-left:22px; padding-right:22px; } .course .nm { display:none; } }
 </style>
 </head>
 <body>
@@ -518,6 +538,8 @@ const daysShort = d => d === null ? "done" : d === 0 ? "today" : d === 1 ? "1 da
 const fmtDate = (iso, opts) => new Date(iso).toLocaleString("en-CA", opts);
 const when = iso => fmtDate(iso, { weekday:"long", month:"long", day:"numeric" }) + ", " + fmtDate(iso, { hour:"numeric", minute:"2-digit" }).replace(":00", "");
 const courseUrl = code => "/course/" + encodeURIComponent(code);
+const HUES = ["#a9d6e5", "#d9a066", "#a8c49a", "#c2b0e0", "#e0a3a8", "#9fc5c0", "#d8c58f"];
+const hue = code => HUES[Math.max(0, courses.findIndex(c => c.code === code)) % HUES.length];
 const formatLine = c => c.final.replace(/^[A-Z][a-z]{2} [A-Z][a-z]{2} \d+, [^,]+, /, "");  // drop the date and time, shown elsewhere
 
 // ---------- sidebar ----------
@@ -641,15 +663,7 @@ function showHome() {
   }).sort((a, b) => (b.due > 0) - (a.due > 0) || a.d - b.d).slice(0, 4);
   html += `<div id="home-blocks"></div>`;
   if (plan.length) html += `<div id="home-practice"><h3 class="head">Today's practice</h3><div class="plan">${plan.map(p => p.html).join("")}</div></div>`;
-  html += `<h3 class="head">The road to the finals</h3><div class="road">` + courses.map(c => {
-    const d = daysTo(c.exam);
-    return `<a class="stop ${d === null ? "past" : ""} ${c === next ? "first" : ""}" href="${courseUrl(c.code)}">
-      <div class="dt"><b>${fmtDate(c.exam, { month:"short", day:"numeric" })}</b><span>${fmtDate(c.exam, { weekday:"short" })} ${fmtDate(c.exam, { hour:"numeric", minute:"2-digit" }).replace(":00", "")}</span></div>
-      <div class="what"><span class="code">${c.code}</span> <span class="nm">· ${esc(c.name)}</span>${phaseOf(c) ? `<span class="phase ${["Exam-ready", "Exam day"].includes(phaseOf(c).name) ? "ready" : ""}">${phaseOf(c).name}</span>` : ""}
-        <div class="fmt">${esc(formatLine(c))}</div>
-        ${c.weak.length ? `<div class="weak">due: ${c.weak.slice(0, 3).map(w => esc(w.topic)).join(" · ")}</div>` : ""}</div>
-      <div class="left ${d !== null && d <= 3 ? "soon" : ""}">${daysText(d)}<small>${c.chats ? `${c.chats} chat${c.chats === 1 ? "" : "s"}` : "not started"}</small></div></a>`;
-  }).join("") + `</div><h3 class="head">Pick up where you left off</h3><div class="recent" id="recent"></div>`;
+  html += `<h3 class="head">The road to the finals</h3>` + road(next) + `<h3 class="head">Pick up where you left off</h3><div class="recent" id="recent"></div>`;
   $("#inner").innerHTML = html;
   document.querySelectorAll(".plan .item").forEach(b => b.onclick = async () => { await go(courseUrl(b.dataset.code)); ask(b.dataset.send); });
   fetch("/api/stats").then(r => r.json()).then(st => { st.name && $("#who") && ($("#who").textContent = `, ${st.name}`); const s = st.calibration.sure; $("#st-cal") && ($("#st-cal").textContent = s ? `${Math.round(100 * s.right / s.n)}%` : "–"); });
@@ -738,6 +752,27 @@ function phaseOf(c) {
   const [, name, why] = PHASES.find(([most]) => d <= most);
   return { name, why, days: d };
 }
+// the road: today on the left, each final placed by its date, then one card per course
+function road(next) {
+  const ahead = courses.filter(c => daysTo(c.exam) !== null), span = Math.max(1, ...ahead.map(c => daysTo(c.exam)));
+  const at = d => 3 + 94 * d / span, seen = {};
+  const marks = ahead.map(c => {
+    const d = daysTo(c.exam), k = seen[d] = (seen[d] || 0) + 1;   // two finals on one day: stack the labels
+    return `<span class="mk ${c === next ? "first" : ""}" style="left:${at(d)}%;--hue:${hue(c.code)}" title="${esc(c.code)} · ${esc(when(c.exam))}"></span>
+      <span class="lb" style="left:${at(d)}%;top:${k === 1 ? 12 : -4}px;--hue:${hue(c.code)}">${esc(c.code.split(" ")[1] || c.code)}</span>
+      ${k === 1 ? `<span class="dt" style="left:${at(d)}%">${fmtDate(c.exam, { month:"short", day:"numeric" })}</span>` : ""}`;
+  }).join("");
+  const line = ahead.length ? `<div class="rl"><div class="line" style="left:0;right:${100 - at(span)}%"></div><span class="today" style="left:0"></span><span class="dt" style="left:0;transform:none">Today</span>${marks}</div>` : "";
+  const cards = courses.map(c => {
+    const d = daysTo(c.exam), ph = phaseOf(c), due = c.review.due.length;
+    return `<a class="fc ${d === null ? "past" : ""}" href="${courseUrl(c.code)}" style="--hue:${hue(c.code)}">
+      <span class="n">${d === null ? "✓" : d === 0 ? "Today" : d}${d ? `<small>day${d === 1 ? "" : "s"}</small>` : ""}</span>
+      <span class="code">${esc(c.code)}</span><span class="nm">${esc(c.name)}</span>
+      <span class="foot"><span class="ph2">${ph ? ph.name : d === null ? "written" : ""}</span>${due ? `<span class="due">${due} due</span>` : ""}</span></a>`;
+  }).join("");
+  return line + `<div class="cards">${cards}</div>`;
+}
+
 const Path = (() => {
   let steps = [];
   const hm = t => new Date(t * 1000).toLocaleTimeString("en-CA", { hour:"numeric", minute:"2-digit" }).replace(":00", "").replace(/\s?([ap])\.?m\.?/i, (_, x) => x.toLowerCase() + "m");
@@ -764,19 +799,37 @@ const Path = (() => {
       : `${st.send}.\n\nStep from my study path${when}: ${task(st)}${st.notes ? "\n\nNotes: " + st.notes : ""}`);
   }
 
+  // the step's own heading, without the method words the label already says ("LEARN Topic 5 CAPM" -> "Topic 5 CAPM")
+  const head = st => {
+    const t = task(st), h = (t.split(":")[0] || t).replace(/\[\+[^\]]*\]/g, "").trim();
+    const bare = h.replace(/^(?:(?:LEARN|PRACTISE|PRACTICE|REVIEW|REDO|MARK|CATCH-UP)\b\s*\+?\s*)+/, "").trim();
+    return st.kind === "warmup" ? "Warm-up: retrieval on what's due" : st.kind === "close" ? "Close the day: two-minute blurt" : bare || h;
+  };
+  const dur = st => { const m = st.kind === "block" ? Math.round((st.end - st.start) / 60) : st.kind === "warmup" ? 10 : 2;
+                      return m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? " " + (m % 60) : ""}` : `${m} min`; };
   function row(st) {
     const cls = [st.status || "", st.current ? "cur" : ""].join(" ");
-    const started = st.chats?.length;
-    return `<div class="ps ${cls}" data-key="${esc(st.key)}"><div class="pt">${hm(st.start)}<small>${st.kind === "block" ? `${Math.round((st.end - st.start) / 60)} min` : st.kind === "warmup" ? "10 min" : "2 min"}</small></div>
-      <div><div class="pm">${esc(st.course || "")}${st.course ? " · " : ""}<span class="m">${esc(st.label)}</span></div>
-        <div class="tx">${esc(task(st))}</div><div class="why">${esc(st.why)}</div></div>
-      <div class="pa"><button class="act go" data-go="${esc(st.key)}">${started ? "Continue" : st.current ? "Start" : "Open"}</button>
-        <span class="tk"><button class="act done ${st.status === "done" ? "on" : ""}" data-s="done">✓ Done</button><button class="act missed ${st.status === "missed" ? "on" : ""}" data-s="missed">Missed</button></span></div></div>`;
+    const started = st.chats?.length, code = st.course ? st.course.split(" ")[1] || st.course : "";
+    return `<div class="ps ${cls}" data-key="${esc(st.key)}" style="--hue:${st.course ? hue(st.course) : "var(--spirit)"}">
+      <div class="pt">${hm(st.start)}</div>
+      <button class="pmain" data-toggle title="Show the full step"><span class="pdot"></span><span class="pc">${esc(code)}</span><span class="ph">${esc(head(st))}</span><span class="pmeta">${esc(st.label.toLowerCase())} · ${dur(st)}</span></button>
+      <div class="pa"><button class="tkb done ${st.status === "done" ? "on" : ""}" data-s="done" title="Done">✓</button><button class="tkb missed ${st.status === "missed" ? "on" : ""}" data-s="missed" title="Missed">✕</button>
+        <button class="pgo" data-go="${esc(st.key)}">${started ? "Continue" : "Start"}</button></div>
+      <div class="pmore"><div class="tx">${esc(task(st))}</div><div class="why">${esc(st.why)}</div></div></div>`;
+  }
+  function ribbon(list) {
+    const now = Date.now() / 1000, t0 = Math.min(...list.map(x => x.start)), t1 = Math.max(...list.map(x => x.end || x.start + 600));
+    const a = Math.floor(t0 / 3600) * 3600, b = Math.ceil(t1 / 3600) * 3600, pc = t => 100 * (t - a) / (b - a);
+    const segs = list.map(st => `<span class="seg ${st.status || ""}" data-key="${esc(st.key)}" title="${esc(hm(st.start) + " · " + (st.course || "") + " · " + head(st))}"
+      style="--hue:${st.course ? hue(st.course) : "var(--spirit)"};left:${pc(st.start)}%;width:max(4px, ${pc(st.end || st.start + 600) - pc(st.start)}%)"></span>`).join("");
+    const hours = []; for (let t = a; t <= b; t += 3600) if (new Date(t * 1000).getHours() % 3 === 0) hours.push(`<span class="hr" style="left:${pc(t)}%">${hm(t)}</span>`);
+    return `<div class="ribbon"><div class="track"></div>${segs}${now > a && now < b ? `<span class="now" style="left:${pc(now)}%" title="Now"></span>` : ""}${hours.join("")}</div>`;
   }
   function bind(box, redraw) {
     box.querySelectorAll(".ps").forEach(el => {
       const st = steps.find(x => x.key === el.dataset.key);
       el.querySelector("[data-go]").onclick = () => start(st);
+      el.querySelector("[data-toggle]").onclick = () => el.classList.toggle("open");
       el.querySelectorAll(".tk .act").forEach(b => b.onclick = async () => { await tick(st, b.dataset.s); await load(); redraw(); });
     });
   }
@@ -790,9 +843,12 @@ const Path = (() => {
     if (!box || !steps.length) return;
     $("#home-practice")?.remove();                                // the warm-up step does its job now
     const done = steps.filter(st => st.status === "done").length;
-    box.innerHTML = `<h3 class="head">Today's path · ${done} of ${steps.length} done <a class="act" href="/plan" style="float:right;font-size:11px;padding:0">The week ❯</a></h3>
-      <div class="path">${steps.map(row).join("")}</div>`;
+    box.innerHTML = `<h3 class="head">Today · ${done} of ${steps.length} done <a class="act" href="/plan" style="font-size:11px;padding:0;order:2">The week ❯</a></h3>
+      ${ribbon(steps)}<div class="path">${steps.map(row).join("")}</div>`;
     bind(box, home);
+    box.querySelectorAll(".seg").forEach(sg => sg.onclick = () => {
+      const r = box.querySelector(`.ps[data-key="${CSS.escape(sg.dataset.key)}"]`); r.classList.add("open"); r.scrollIntoView({ behavior: "smooth", block: "center" });
+    });
   }
 
   async function courseNext(code) {
