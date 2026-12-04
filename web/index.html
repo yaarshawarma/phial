@@ -17,7 +17,7 @@
         --mono:"JetBrains Mono", Menlo, monospace; }
 * { box-sizing:border-box; }
 html { color-scheme:dark; }
-body { margin:0; height:100vh; display:grid; grid-template-columns:288px 1fr; overflow:hidden;
+body { margin:0; height:100vh; display:grid; grid-template-columns:288px 1fr; overflow:hidden; transition:grid-template-columns .35s ease;
        font:17px/1.6 var(--serif); color:var(--ink); background:var(--abyss); -webkit-font-smoothing:antialiased; }
 ::selection { background:var(--spirit-dim); }
 a { color:inherit; text-decoration:none; }
@@ -121,6 +121,15 @@ main::after { content:""; position:absolute; inset:0; pointer-events:none; z-ind
 .crumbs .here { color:var(--ink); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .crumbs .code { font:13px var(--cap); letter-spacing:.12em; }
 .bar .acts { display:flex; gap:22px; }
+/* the sidebar folds away (the button left of the breadcrumbs, or Cmd-\); the timer shows in the bar while it's hidden */
+body.folded { grid-template-columns:0 1fr; }
+body.folded aside { visibility:hidden; transition:visibility 0s .35s; }
+aside { overflow:hidden; }
+.bar .lead { display:flex; align-items:center; gap:18px; min-width:0; }
+#fold { color:var(--dim); padding:4px; margin-left:-8px; display:flex; transition:color .2s; }
+#fold:hover { color:var(--ink); }
+#mini-clock { font:14px var(--cap); letter-spacing:.08em; color:var(--spirit); display:none; }
+body.folded #mini-clock.on { display:inline; }
 #log { position:relative; z-index:1; flex:1; overflow-y:auto; padding:34px 48px 48px; scrollbar-width:thin; scrollbar-color:var(--shade) transparent; }
 .col { max-width:740px; margin:0 auto; }
 
@@ -194,17 +203,20 @@ h3.head::after { content:""; flex:1; height:1px; background:var(--shade); }
 .note b { color:var(--ember); font-weight:500; font-style:normal; }
 .course .d small { color:var(--ember); font-size:12.5px; margin-left:6px; }
 /* how sure: shown when the tutor is waiting for an answer */
-.conf { max-width:740px; margin:0 auto 6px; display:flex; gap:18px; align-items:baseline; font-size:14.5px; color:var(--dim); font-style:italic; }
+.conf { max-width:740px; margin:0 auto 10px; display:flex; gap:8px; align-items:center; font-size:14.5px; color:var(--dim); }
+.conf span { margin-right:6px; }
 .conf[hidden] { display:none; }
-.conf button { font:11.5px var(--cap); letter-spacing:.14em; text-transform:uppercase; color:var(--ash); font-style:normal; padding:2px 0; border-bottom:1px solid transparent; }
-.conf button:hover { color:var(--ink); }
-.conf button.on { color:var(--spirit); border-bottom-color:var(--spirit); }
+.conf button, .followups button { font-size:14.5px; color:var(--ash); padding:3px 13px; border:1px solid var(--shade); border-radius:999px;
+  transition:color .2s, border-color .2s, background .2s; }
+.conf button:hover, .followups button:hover { color:var(--ink); border-color:rgba(232,228,216,.3); background:rgba(232,228,216,.03); }
+.conf button.on { color:var(--spirit); border-color:var(--spirit-dim); }
 .banner { margin:26px 0 6px; padding:14px 0; border-top:1px solid var(--spirit-dim); border-bottom:1px solid var(--spirit-dim); display:flex; justify-content:space-between; align-items:baseline; gap:18px; color:var(--ash); font-style:italic; }
 
 /* chat */
 .turn { margin-top:8px; }
-.q { margin:30px 0 10px auto; width:fit-content; max-width:80%; color:var(--ash); font-style:italic; white-space:pre-wrap;
-     border-left:1px solid var(--spirit-dim); padding-left:16px; }
+.turn + .turn { margin-top:40px; }
+.q { margin:30px 0 14px auto; width:fit-content; max-width:78%; color:var(--ash); white-space:pre-wrap; font-size:16px;
+     background:rgba(232,228,216,.045); border-radius:14px; padding:7px 15px; }
 details.trace { color:var(--dim); font-size:14.5px; margin:4px 0 12px; }
 details.trace summary { cursor:pointer; list-style:none; }
 details.trace summary:hover { color:var(--ash); }
@@ -218,6 +230,8 @@ details.trace li.err { color:var(--blight); }
 .answer h1,.answer h2,.answer h3 { font:600 13.5px var(--cap); letter-spacing:.18em; text-transform:uppercase; margin:26px 0 8px; }
 .answer h3 { font-size:12.5px; color:var(--ash); }
 .answer p { margin:0 0 14px; }
+.answer .katex { font-size:1.04em; }
+.answer .katex-display { margin:10px 0 16px; }
 .answer strong { font-weight:600; color:#f6f2e6; }
 .answer a { color:var(--spirit); }
 .answer ul, .answer ol { padding-left:24px; }
@@ -229,14 +243,12 @@ details.trace li.err { color:var(--blight); }
 .answer code { font:13px var(--mono); color:var(--spirit); }
 .answer pre { font:13px var(--mono); border-left:1px solid var(--shade); padding:4px 0 4px 14px; overflow:auto; }
 .answer blockquote { border-left:1px solid var(--spirit-dim); margin:14px 0; padding:0 16px; color:var(--ash); font-style:italic; }
-.sources { margin:16px 0 4px; display:flex; flex-wrap:wrap; gap:6px 22px; }
-.sources a { font:11.5px var(--cap); letter-spacing:.12em; text-transform:uppercase; color:var(--spirit); border-bottom:1px solid rgba(169,214,229,.28); padding-bottom:1px; }
-.sources a::before { content:"◆ "; font-size:8px; vertical-align:1px; }
-.sources a:hover { border-bottom-color:var(--spirit); }
-.followups { margin-top:14px; }
-.followups button { display:block; color:var(--ash); font-style:italic; padding:4px 0 4px 20px; position:relative; }
-.followups button::before { content:"❯"; position:absolute; left:0; font-style:normal; font-size:13px; top:6px; color:var(--dim); }
-.followups button:hover { color:var(--ink); } .followups button:hover::before { color:var(--spirit); }
+.sources { margin:6px 0 4px; font-size:14px; font-style:italic; color:var(--dim); }
+.sources::before { content:"from "; }
+.sources a { color:var(--dim); border-bottom:1px solid transparent; }
+.sources a + a::before { content:" · "; color:var(--dim); }
+.sources a:hover { color:var(--spirit); border-bottom-color:var(--spirit-dim); }
+.followups { margin-top:16px; display:flex; flex-wrap:wrap; gap:8px; }
 .foot { font-size:14px; color:var(--dim); font-style:italic; margin-top:10px; }
 .error { color:var(--blight); border-left:1px solid var(--blight); padding:2px 12px; margin:10px 0; font-size:15px; }
 .cursor::after { content:""; display:inline-block; width:6px; height:6px; margin-left:6px; transform:rotate(45deg); background:var(--spirit); animation:breathe 1.4s ease-in-out infinite; }
@@ -250,7 +262,11 @@ form[hidden] { display:none; }
 .box::before { left:-4px; } .box::after { right:-4px; }
 textarea { flex:1; border:0; background:transparent; color:var(--ink); font:inherit; font-size:18px; resize:none; outline:none; max-height:200px; padding:4px 0; }
 textarea::placeholder { color:var(--dim); font-style:italic; }
-.hint { max-width:740px; margin:9px auto 0; font-size:13px; text-align:center; color:var(--dim); font-style:italic; }
+.hint { max-width:740px; margin:9px auto 0; font-size:13px; text-align:center; color:var(--dim); font-style:italic; opacity:0; transition:opacity .3s; }
+form:focus-within .hint { opacity:1; }
+/* while reading a chat, the background quietens */
+main.reading #flies { opacity:.45; } main.reading .dust { opacity:.5; } main.reading #glow.lit { opacity:.6; }
+#flies, .dust { transition:opacity 1s; }
 
 @keyframes drift { 0% { transform:translate(0,0); opacity:0; } 15% { opacity:var(--o); } 85% { opacity:var(--o); } 100% { transform:translate(var(--dx),-140px); opacity:0; } }
 @keyframes breathe { 50% { opacity:.25; } }
@@ -408,7 +424,7 @@ textarea::placeholder { color:var(--dim); font-style:italic; }
     <div class="controls"><button class="act" id="t-go">Start</button><button class="act" id="t-skip">Skip</button><button class="act" id="t-reset">Reset</button></div>
     <div class="tfoot"><span id="seals" title="Focus sessions finished in this chat (a long rest after four)"></span><span class="lengths"><button id="len-focus" title="Focus length: click to change">25</button> / <button id="len-rest" title="Rest length: click to change">5</button> min</span></div>
     <div class="tfoot" style="margin-top:0"><span id="tally"></span></div>
-    <div class="music" id="music" hidden><span>Music</span><button class="act" id="m-on" title="Play your focus music during focus sessions">On</button><button class="act" id="m-mute" title="Mute the music, keep it playing">Mute</button><button class="act" id="m-next" title="Next track">Next ❯</button></div>
+    <div class="music" id="music" hidden><span>Music</span><button class="act" id="m-play" title="Play or pause the music now, with or without a focus session">Play</button><button class="act" id="m-on" title="Play your focus music during focus sessions">On</button><button class="act" id="m-mute" title="Mute the music, keep it playing">Mute</button><button class="act" id="m-next" title="Next track">Next ❯</button></div>
     <div id="m-title" hidden></div>
     <div id="m-frame" aria-hidden="true"><div id="m-player"></div></div>
   </div>
@@ -419,17 +435,17 @@ textarea::placeholder { color:var(--dim); font-style:italic; }
   <canvas id="flies"></canvas>
   <div id="glow"><i class="far"></i><i class="near"></i><i class="heart"></i></div>
   <div class="dust" id="dust"></div>
-  <div class="bar"><div class="crumbs" id="crumbs"></div><div class="acts" id="bar-acts"></div></div>
+  <div class="bar"><div class="lead"><button id="fold" title="Hide the sidebar (⌘\)" aria-label="Hide the sidebar"><svg width="18" height="16" viewBox="0 0 18 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="1" y="1.5" width="16" height="13" rx="2.5"/><path d="M6.5 1.5v13"/></svg></button><span id="mini-clock" title="Focus timer"></span><div class="crumbs" id="crumbs"></div></div><div class="acts" id="bar-acts"></div></div>
   <div id="log"><div class="col" id="inner"></div></div>
   <form id="form" hidden>
-    <div class="conf" id="conf" hidden>How sure are you, before you see the answer?
+    <div class="conf" id="conf" hidden><span>How sure are you?</span>
       <button type="button" data-c="sure">Sure</button><button type="button" data-c="unsure">Unsure</button><button type="button" data-c="guess">Guessing</button></div>
     <div class="box">
       <textarea id="input" rows="1" placeholder="Ask a question about this course…"></textarea>
       <button type="button" class="act" id="quiz" title="One exam-style question at a time, weighted to your weak topics">Quiz me</button>
       <button class="act go" id="send">Ask</button>
     </div>
-    <div class="hint">Enter to ask · Shift+Enter for a new line · answers cite your files; click a source to open it at that page</div>
+    <div class="hint">Enter to ask · Shift+Enter for a new line</div>
   </form>
 </main>
 <script>
@@ -517,6 +533,7 @@ function bar() {
     `<button class="act" id="bar-new">+ New chat</button>`;
   $("#bar-new")?.addEventListener("click", () => go(courseUrl(course)));
   $("#form").hidden = view === "home";
+  $("main").classList.toggle("reading", view === "chat");
 }
 
 // ---------- views ----------
@@ -904,6 +921,7 @@ window.onpopstate = () => route();
 
 // ---------- a chat turn ----------
 function addTurn(question) {
+  document.querySelectorAll("#inner .followups").forEach(f => f.remove());  // suggestions belong to the latest answer only
   const wrap = document.createElement("div");
   wrap.className = "turn";
   const conf = (question.match(/^\[confidence: (\w+)\]\s*/) || [])[1];
@@ -998,6 +1016,7 @@ async function ask(question) {
   if (!question || busy || !course) return;
   if (confidence && !$("#conf").hidden) question = `[confidence: ${confidence}] ${question}`;
   showConf(false);
+  document.querySelectorAll("#inner .followups").forEach(f => f.remove());
   if (!chatId) {                                   // first question: the course page becomes a chat
     const step = pendingStep;
     $("#inner").innerHTML = courseHead(courses.find(x => x.code === course), true) + (step ? `<div id="stepbar"></div>` : "");
@@ -1062,11 +1081,12 @@ function scrollDown(force) {
 }
 
 // ---------- focus music: a YouTube video or playlist (config.json "music") through YouTube's own player ----------
-// It plays while a focus session runs and pauses for rests and when paused. "On/Off" and "Mute" are remembered.
+// It plays by itself while a focus session runs (if "On"), and pauses for rests and when paused. "Play" starts or stops it
+// by hand at any time. "On/Off" and "Mute" are remembered.
 const Music = (() => {
   const KEY = "phial.music";
   let pref = JSON.parse(localStorage.getItem(KEY) || '{"on":true,"muted":false}');
-  let src = null, player = null, ready = false, want = false, loading = null;
+  let src = null, player = null, ready = false, want = false, focus = false, hand = null, loading = null;  // hand: null = follow focus, true/false = Play/Pause pressed
 
   function parse(url) {
     try {
@@ -1076,11 +1096,14 @@ const Music = (() => {
   }
   const save = () => localStorage.setItem(KEY, JSON.stringify(pref));
   function draw() {
-    $("#m-on").textContent = pref.on ? "On" : "Off"; $("#m-on").classList.toggle("on", pref.on);
-    $("#m-mute").textContent = pref.muted ? "Unmute" : "Mute"; $("#m-mute").hidden = !pref.on;
-    $("#m-next").hidden = !(pref.on && ready);
+    const playing = ready && player.getPlayerState() === 1;
+    $("#m-play").textContent = playing ? "Pause" : "Play"; $("#m-play").classList.toggle("on", playing);
+    $("#m-on").textContent = "Auto"; $("#m-on").classList.toggle("on", pref.on);
+    $("#m-on").title = pref.on ? "Music starts by itself in focus sessions; click to stop that" : "Music stays off in focus sessions unless you press Play"; $("#m-on").classList.toggle("on", pref.on);
+    $("#m-mute").textContent = pref.muted ? "Unmute" : "Mute"; $("#m-mute").hidden = !ready;
+    $("#m-next").hidden = !ready;
     const title = ready ? player.getVideoData?.()?.title : "";
-    $("#m-title").hidden = !(pref.on && title);
+    $("#m-title").hidden = !title;
     $("#m-title").textContent = title ? `♪ ${title}` : "";
     $("#m-title").classList.toggle("playing", ready && player.getPlayerState() === 1);
   }
@@ -1099,16 +1122,19 @@ const Music = (() => {
     return loading;
   }
   async function sync(on) {
-    want = on;
-    if (!src || !pref.on) { if (ready) player.pauseVideo(); return; }
+    if (on !== focus) hand = null;                  // a focus session starting or ending hands control back
+    focus = on;
+    want = hand ?? (pref.on && focus);
+    if (!src) return;
     if (!want) { if (ready && player.getPlayerState() === 1) player.pauseVideo(); return; }
     if (!player) { await load(); draw(); }
     if (ready && want && player.getPlayerState() !== 1) player.playVideo();
   }
-  $("#m-on").onclick = () => { pref.on = !pref.on; save(); draw(); sync(want); };
+  $("#m-on").onclick = () => { pref.on = !pref.on; save(); draw(); sync(focus); };
+  $("#m-play").onclick = () => { hand = !(ready && player.getPlayerState() === 1); sync(focus); draw(); };
   $("#m-next").onclick = () => { if (ready) { player.nextVideo(); if (!want) setTimeout(() => player.pauseVideo(), 800); } };
   $("#m-mute").onclick = () => { pref.muted = !pref.muted; save(); if (ready) pref.muted ? player.mute() : player.unMute(); draw(); };
-  fetch("/api/stats").then(r => r.json()).then(st => { src = st.music ? parse(st.music) : null; $("#music").hidden = !src; draw(); sync(want); });
+  fetch("/api/stats").then(r => r.json()).then(st => { src = st.music ? parse(st.music) : null; $("#music").hidden = !src; draw(); sync(focus); });
   return { sync };
 })();
 
@@ -1264,7 +1290,7 @@ const lantern = { x: -9999, y: -9999 };
   let w = 0, h = 0, dpr = 1;
   const size = () => { dpr = devicePixelRatio || 1; w = main.clientWidth; h = main.clientHeight;
                        cv.width = w * dpr; cv.height = h * dpr; cx.setTransform(dpr, 0, 0, dpr, 0, 0); };
-  size(); addEventListener("resize", size);
+  size(); new ResizeObserver(size).observe(main);   // also when the sidebar folds
   const spawn = (anywhere) => ({
     x: Math.random() * w, y: anywhere ? Math.random() * h : h + 20 + Math.random() * 80,
     vy: 6 + Math.random() * 10,                     // pixels a second, upward
@@ -1297,6 +1323,24 @@ const lantern = { x: -9999, y: -9999 };
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
+})();
+
+// the sidebar folds away and remembers it; while folded, a running timer shows in the bar
+(() => {
+  const set = folded => {
+    document.body.classList.toggle("folded", folded); localStorage.setItem("phial.folded", folded ? "1" : "");
+    $("#fold").title = folded ? "Show the sidebar (⌘\\)" : "Hide the sidebar (⌘\\)";
+  };
+  set(!!localStorage.getItem("phial.folded"));
+  $("#fold").onclick = () => set(!document.body.classList.contains("folded"));
+  addEventListener("keydown", e => { if ((e.metaKey || e.ctrlKey) && e.key === "\\") { e.preventDefault(); $("#fold").click(); } });
+  const mirror = () => {
+    const mini = $("#mini-clock"), running = document.body.classList.contains("running") || document.body.classList.contains("resting");
+    mini.textContent = `${$("#clock").textContent} ${$("#phase").textContent}`; mini.classList.toggle("on", running);
+  };
+  new MutationObserver(mirror).observe($("#clock"), { childList: true, characterData: true, subtree: true });
+  new MutationObserver(mirror).observe(document.body, { attributes: true, attributeFilter: ["class"] });
+  mirror();
 })();
 
 // dust: a few slow motes rising through the mist
