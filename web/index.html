@@ -101,14 +101,15 @@ main { position:relative; display:flex; flex-direction:column; height:100vh; min
 #glow.lit { opacity:1; }
 #glow i { position:absolute; left:0; top:0; border-radius:50%; will-change:transform; mix-blend-mode:screen; }
 #glow .far { width:1300px; height:900px; margin:-450px 0 0 -650px; filter:blur(30px);
-  background:radial-gradient(closest-side, rgba(150,110,70,.075), rgba(150,110,70,.05) 25%, rgba(110,120,130,.03) 50%,
+  background:radial-gradient(closest-side, rgba(150,110,70,.045), rgba(150,110,70,.03) 25%, rgba(110,120,130,.02) 50%,
              rgba(80,110,130,.012) 75%, transparent); }
 #glow .near { width:620px; height:520px; margin:-260px 0 0 -310px; filter:blur(24px);
-  background:radial-gradient(closest-side, rgba(217,165,105,.09), rgba(217,165,105,.055) 30%, rgba(200,150,100,.022) 60%, transparent); }
+  background:radial-gradient(closest-side, rgba(217,165,105,.05), rgba(217,165,105,.03) 30%, rgba(200,150,100,.012) 60%, transparent); }
 #glow .heart { width:180px; height:180px; margin:-90px 0 0 -90px; filter:blur(18px);
-  background:radial-gradient(closest-side, rgba(245,222,180,.07), rgba(236,200,150,.03) 50%, transparent); }
+  background:radial-gradient(closest-side, rgba(245,222,180,.045), rgba(236,200,150,.018) 50%, transparent); }
 main::after { content:""; position:absolute; inset:0; pointer-events:none; z-index:0; opacity:.06; mix-blend-mode:overlay;
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+#flies { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:0; }
 .dust span { transition:box-shadow .6s ease, background-color .6s ease; }
 .dust span.lit { background:#f0d9b0; box-shadow:0 0 6px 1px rgba(236,196,140,.55); }
 .dust span { position:absolute; border-radius:50%; background:var(--ink); opacity:0; animation:drift linear infinite; }
@@ -415,6 +416,7 @@ textarea::placeholder { color:var(--dim); font-style:italic; }
 <main>
   <div id="blk" aria-live="polite"></div>
   <div id="toast" role="status" aria-live="polite"></div>
+  <canvas id="flies"></canvas>
   <div id="glow"><i class="far"></i><i class="near"></i><i class="heart"></i></div>
   <div class="dust" id="dust"></div>
   <div class="bar"><div class="crumbs" id="crumbs"></div><div class="acts" id="bar-acts"></div></div>
@@ -1251,6 +1253,50 @@ function offerBlurt() {
     glow.classList.remove("lit");
     for (const m of $("#dust").children) m.classList.remove("lit");
   });
+})();
+
+// lumaflies: a few faint lights rising slowly through the mist, each wandering, flickering, and brightening a little
+// when the lantern passes. Off with reduced motion; the canvas only redraws while the page is visible.
+const lantern = { x: -9999, y: -9999 };
+(() => {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const main = $("main"), cv = $("#flies"), cx = cv.getContext("2d");
+  let w = 0, h = 0, dpr = 1;
+  const size = () => { dpr = devicePixelRatio || 1; w = main.clientWidth; h = main.clientHeight;
+                       cv.width = w * dpr; cv.height = h * dpr; cx.setTransform(dpr, 0, 0, dpr, 0, 0); };
+  size(); addEventListener("resize", size);
+  const spawn = (anywhere) => ({
+    x: Math.random() * w, y: anywhere ? Math.random() * h : h + 20 + Math.random() * 80,
+    vy: 6 + Math.random() * 10,                     // pixels a second, upward
+    sway: 12 + Math.random() * 26, freq: .15 + Math.random() * .25, phase: Math.random() * 6.3,
+    r: .8 + Math.random() * 1.1, peak: .10 + Math.random() * .14, blink: .6 + Math.random() * 1.2,
+    warm: Math.random() < .7,
+  });
+  const flies = Array.from({ length: 14 }, () => spawn(true));
+  main.addEventListener("pointermove", e => { const r = main.getBoundingClientRect(); lantern.x = e.clientX - r.left; lantern.y = e.clientY - r.top; });
+  main.addEventListener("pointerleave", () => { lantern.x = lantern.y = -9999; });
+  let last = performance.now();
+  const frame = now => {
+    const dt = Math.min(.05, (now - last) / 1000), t = now / 1000; last = now;
+    cx.clearRect(0, 0, w, h);
+    for (let i = 0; i < flies.length; i++) {
+      const f = flies[i];
+      f.y -= f.vy * dt;
+      if (f.y < -30) { flies[i] = spawn(false); continue; }
+      const x = f.x + Math.sin(t * f.freq * 6.283 + f.phase) * f.sway, y = f.y + Math.sin(t * f.freq * 3.1 + f.phase * 2) * 6;
+      const fade = Math.min(1, (h - f.y) / 120, (f.y + 30) / 160);          // come in from below, thin out near the top
+      const flicker = .55 + .45 * Math.sin(t * f.blink * 6.283 + f.phase);
+      const near = Math.max(0, 1 - Math.hypot(x - lantern.x, y - lantern.y) / 220);
+      const a = Math.max(0, f.peak * fade * flicker * (1 + near * 1.6));
+      const c = f.warm ? "236,200,150" : "190,220,232", g = f.r * 7;
+      const grad = cx.createRadialGradient(x, y, 0, x, y, g);
+      grad.addColorStop(0, `rgba(${c},${a})`); grad.addColorStop(.25, `rgba(${c},${a * .35})`); grad.addColorStop(1, `rgba(${c},0)`);
+      cx.fillStyle = grad; cx.beginPath(); cx.arc(x, y, g, 0, 6.283); cx.fill();
+      cx.fillStyle = `rgba(255,244,225,${Math.min(1, a * 1.8)})`; cx.beginPath(); cx.arc(x, y, f.r * .6, 0, 6.283); cx.fill();
+    }
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
 })();
 
 // dust: a few slow motes rising through the mist
