@@ -10,3 +10,4 @@ ABOUT = CONFIG.get("about", "")                       # e.g. "Fall 2026 finals, 
 COURSES_ROOT = pathlib.Path(CONFIG["folder"]).expanduser()
 COURSES = {code: c["folder"] for code, c in CONFIG["courses"].items()}      # short name -> folder in COURSES_ROOT
 STARTERS = {code: c.get("starters", []) for code, c in CONFIG["courses"].items()}
+MUSIC = CONFIG.get("music", "")                       # a YouTube video or playlist link to play while you focus

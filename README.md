@@ -7,7 +7,8 @@ past exams. Answers come with the steps it took and sources you can click, openi
 It is built around what the research says works for exams (see [design/research.md](design/research.md)):
 retrieval practice instead of rereading, a review schedule that brings topics back over separate days until they
 are secure, mixed quizzes, confidence ratings, attempt-first hints, and timed mock exams. A focus timer ends each
-session with a two-minute recall.
+session with a two-minute recall, and can play a YouTube video or playlist of your choice while you focus
+(`"music"` in `config.json`; it pauses for rests, with Off and Mute next to the timer).
 
 ## Set up
 You need macOS, [uv](https://docs.astral.sh/uv/) and a signed-in [Claude Code](https://claude.com/claude-code)

@@ -23,7 +23,7 @@ from starlette.responses import FileResponse, JSONResponse, Response, StreamingR
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
-from config import ABOUT, COURSES, COURSES_ROOT, NAME, STARTERS
+from config import ABOUT, COURSES, COURSES_ROOT, MUSIC, NAME, STARTERS
 
 ROOT = pathlib.Path(__file__).resolve().parent
 LIBRARY = ROOT / "library"
@@ -359,7 +359,8 @@ async def courses(_):
 
 
 async def stats(_):
-    return JSONResponse({"calibration": calibration(), "name": NAME if NAME != "the student" else ""})
+    return JSONResponse({"calibration": calibration(), "name": NAME if NAME != "the student" else "",
+                         "music": MUSIC})
 
 
 async def chats(_):

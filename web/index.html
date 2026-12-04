@@ -81,6 +81,12 @@ body.resting #vessel .liquid { opacity:.42; }
 #seals i { font-style:normal; opacity:.28; } #seals i.on { opacity:1; }
 .lengths button { color:var(--ash); border-bottom:1px dotted var(--shade); }
 .lengths button:hover { color:var(--ink); }
+.music { grid-column:1 / -1; display:flex; gap:14px; align-items:baseline; margin-top:6px; font-size:13.5px; color:var(--dim); }
+.music .act { font-size:11px; padding:0; }
+.music .act.on { color:var(--spirit); }
+#m-frame { grid-column:1 / -1; margin-top:8px; aspect-ratio:16 / 9; width:100%; border:1px solid var(--shade); opacity:.8; }
+#m-frame[hidden] { display:none; }
+#m-frame iframe { width:100%; height:100%; border:0; display:block; }
 
 /* ---------- main hall ---------- */
 main { position:relative; display:flex; flex-direction:column; height:100vh; min-width:0;
@@ -270,6 +276,8 @@ textarea::placeholder { color:var(--dim); font-style:italic; }
     <div class="controls"><button class="act" id="t-go">Start</button><button class="act" id="t-skip">Skip</button><button class="act" id="t-reset">Reset</button></div>
     <div class="tfoot"><span id="seals" title="Focus sessions finished in this chat (a long rest after four)"></span><span class="lengths"><button id="len-focus" title="Focus length: click to change">25</button> / <button id="len-rest" title="Rest length: click to change">5</button> min</span></div>
     <div class="tfoot" style="margin-top:0"><span id="tally"></span></div>
+    <div class="music" id="music" hidden><span>Music</span><button class="act" id="m-on" title="Play your focus music during focus sessions">On</button><button class="act" id="m-mute" title="Mute the music, keep it playing">Mute</button></div>
+    <div id="m-frame" hidden><div id="m-player"></div></div>
   </div>
 </aside>
 <main>
@@ -637,6 +645,51 @@ function scrollDown(force) {
   if (force || log.scrollHeight - log.scrollTop - log.clientHeight < 160) log.scrollTop = log.scrollHeight;
 }
 
+// ---------- focus music: a YouTube video or playlist (config.json "music") through YouTube's own player ----------
+// It plays while a focus session runs and pauses for rests and when paused. "On/Off" and "Mute" are remembered.
+const Music = (() => {
+  const KEY = "phial.music";
+  let pref = JSON.parse(localStorage.getItem(KEY) || '{"on":true,"muted":false}');
+  let src = null, player = null, ready = false, want = false, loading = null;
+
+  function parse(url) {
+    try {
+      const u = new URL(url), id = u.searchParams.get("v") || (u.hostname === "youtu.be" ? u.pathname.slice(1) : null);
+      return id || u.searchParams.get("list") ? { id, list: u.searchParams.get("list") } : null;
+    } catch { return null; }
+  }
+  const save = () => localStorage.setItem(KEY, JSON.stringify(pref));
+  function draw() {
+    $("#m-on").textContent = pref.on ? "On" : "Off"; $("#m-on").classList.toggle("on", pref.on);
+    $("#m-mute").textContent = pref.muted ? "Unmute" : "Mute"; $("#m-mute").hidden = !pref.on;
+    $("#m-frame").hidden = !(pref.on && player);
+  }
+  function load() {   // the YouTube player API, loaded the first time music is wanted
+    loading = loading || new Promise(done => {
+      window.onYouTubeIframeAPIReady = done;
+      const tag = document.createElement("script"); tag.src = "https://www.youtube.com/iframe_api"; document.head.append(tag);
+    }).then(() => new Promise(done => {
+      const vars = { autoplay: 0, controls: 1, loop: 1, playsinline: 1, rel: 0 };
+      if (src.list) Object.assign(vars, { list: src.list, listType: "playlist" }); else vars.playlist = src.id;  // loops one video
+      player = new YT.Player("m-player", { videoId: src.id || undefined, playerVars: vars, events: {
+        onReady: () => { ready = true; player.setVolume(45); pref.muted ? player.mute() : player.unMute(); draw(); done(); },
+        onError: () => { if (src.list && src.id) { src = { id: src.id }; player.loadPlaylist([src.id]); player.setLoop(true); } } } });
+    }));
+    return loading;
+  }
+  async function sync(on) {
+    want = on;
+    if (!src || !pref.on) { if (ready) player.pauseVideo(); return; }
+    if (!want) { if (ready && player.getPlayerState() === 1) player.pauseVideo(); return; }
+    if (!player) { await load(); draw(); }
+    if (ready && want && player.getPlayerState() !== 1) player.playVideo();
+  }
+  $("#m-on").onclick = () => { pref.on = !pref.on; save(); draw(); sync(want); };
+  $("#m-mute").onclick = () => { pref.muted = !pref.muted; save(); if (ready) pref.muted ? player.mute() : player.unMute(); draw(); };
+  fetch("/api/stats").then(r => r.json()).then(st => { src = st.music ? parse(st.music) : null; $("#music").hidden = !src; draw(); sync(want); });
+  return { sync };
+})();
+
 // ---------- the focus timer: a pomodoro per study session ----------
 // The clock lives in the page (localStorage, so a reload or a closed window keeps it); each finished focus session is
 // recorded on the server against the chat it ran in, which is where the diamonds come from.
@@ -677,6 +730,7 @@ const Timer = (() => {
     if ($("#st-focus")) { $("#st-focus").textContent = counts.today; $("#st-min").textContent = counts.minutes_today; }
     document.title = s.endsAt ? `${fmt(Math.ceil(left))} · ${focus ? "Focus" : "Rest"} · Phial` : "Phial";
     native({ badge: s.endsAt ? String(Math.ceil(left / 60)) : "" });
+    Music.sync(!!s.endsAt && focus);
   }
 
   function chime(rising) {  // two soft bell tones: rising when focus ends, falling when rest ends (browser only)

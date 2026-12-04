@@ -24,6 +24,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         buildMenu()
         let config = WKWebViewConfiguration()
         config.userContentController.add(self, name: "phial")  // the focus timer: Dock badge and bounce
+        config.mediaTypesRequiringUserActionForPlayback = []    // focus music starts with the timer
+        config.applicationNameForUserAgent = "Version/18.0 Safari/605.1.15"  // so YouTube's player loads
         web = WKWebView(frame: .zero, configuration: config)
         web.navigationDelegate = self
         web.uiDelegate = self
