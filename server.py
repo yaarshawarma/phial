@@ -23,7 +23,8 @@ from starlette.responses import FileResponse, JSONResponse, Response, StreamingR
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
-from config import ABOUT, CALENDAR, COURSES, COURSES_ROOT, MUSIC, NAME, STARTERS
+from config import (ABOUT, CALENDAR, COURSES, COURSES_ROOT, DAY_CAP, IGNORE_CALENDARS, MUSIC, NAME, STARTERS,
+                    STUDY_HOURS)
 
 ROOT = pathlib.Path(__file__).resolve().parent
 LIBRARY = ROOT / "library"
@@ -52,6 +53,8 @@ def db() -> sqlite3.Connection:
                                          note text, at real);
         create table if not exists blocks (uid text primary key, title text, course text, start real, end real,
                                            notes text, status text, marked real);
+        create table if not exists moves (id integer primary key, from_uid text, kind text, to_uid text,
+                                          to_local text, prev text, note text, at real, undone real);
         create table if not exists ticks (key text primary key, status text, marked real);
         create table if not exists pomodoros (id integer primary key, chat_id text, course text, kind text,
                                               minutes real, started real, ended real);
@@ -239,6 +242,306 @@ def plan_lines(course: str) -> str:
             + ("Next blocks:\n" + "\n".join(ahead[:3]) + "\n" if ahead else ""))
 
 
+# ---------- missed blocks move to free time: before the work that depends on them, shorter or combined if need be ----
+# When a block is ticked missed, Phial finds it a new place and writes it to the calendar:
+#   * it must land before the course's final (the day before, or a few hours before if the final is tomorrow), and
+#     before anything that builds on it: the course's next timed paper or mock, and any later block on the same
+#     chapter or topic (learning comes before practising it);
+#   * only in free time on every calendar (repeating classes and shifts included), within study hours, with a short
+#     gap either side, never before a final on exam day, and without piling more than a day's limit of study;
+#   * as soon as possible, since an early catch-up leaves room to review it again on a later day (spacing), while
+#     avoiding late nights and a third block of the same course in one day (interleaving, sleep);
+#   * at full length if it fits, else shorter (two thirds, then 45 minutes), else folded into the nearest suitable
+#     block of the same course, which is lengthened if there is room after it.
+# Every move can be undone, and ticking the original done afterwards undoes it.
+HELPER = pathlib.Path(os.environ.get("PHIAL_CALENDAR_HELPER",
+                                     pathlib.Path.home() / "Applications/Phial.app/Contents/MacOS/phial-calendar"))
+Q = 900  # a quarter hour: slots start on the quarter
+
+
+async def calendar_helper(*args: str, body: dict | None = None):
+    if not HELPER.exists():
+        raise RuntimeError("The calendar helper isn't built: run mac/build.sh.")
+    proc = await asyncio.create_subprocess_exec(str(HELPER), *args, stdin=asyncio.subprocess.PIPE,
+                                                stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+    out, err = await asyncio.wait_for(proc.communicate(json.dumps(body or {}).encode()), 60)
+    data = json.loads(out or b"{}") if out.strip() else {"error": err.decode()[-300:] or "no answer"}
+    if isinstance(data, dict) and data.get("error"):
+        raise RuntimeError(data["error"])
+    return data
+
+
+def exam_minutes(course: str) -> int:
+    rules = rules_text(course)
+    line = (re.search(r"^Final: (.+)$", rules, re.M) or [None, rules])[1]
+    if m := re.search(r"(\d+)\s*min", line):
+        return int(m.group(1))
+    if m := re.search(r"(\d+(?:\.\d+)?)\s*hours?", line):
+        return int(float(m.group(1)) * 60)
+    return 180
+
+
+def topics(title: str) -> set[str]:
+    """Chapter and topic labels a block names: 'Ch 11', 'Topic 7', 'Notes 3', 'App 10B'."""
+    return {f"{k.lower()} {n.lower()}" for k, n in re.findall(r"\b(Ch|Chapter|Topic|Topics|Notes|App)\.?\s*(\d+[A-Z]?)", title, re.I)}
+
+
+def focus_of(title: str, course: str) -> str:
+    rest = re.sub(r"^STUDY\s*·\s*", "", title, flags=re.I)
+    return rest.split("·", 1)[1].strip() if "·" in rest else rest
+
+
+def deadline(block, blocks: list, now: float) -> tuple[float, float, str]:
+    """(preferred, hard) latest end for a catch-up, and why."""
+    _, exam = course_rules(block["course"])
+    if not exam:
+        return now + 7 * 86400, now + 7 * 86400, "within a week"
+    day_before = datetime.datetime.combine(exam.date() - datetime.timedelta(days=1), datetime.time(STUDY_HOURS[1]))
+    hard = day_before.timestamp() if day_before.timestamp() - now > 6 * 3600 else exam.timestamp() - 3 * 3600
+    why, preferred = "before the final", hard
+    if block_method(block["title"], block["course"], block["start"]) in ("pretest_teach", "blurt"):
+        # new material belongs before the exam-ready days (the last two before a final are for mocks and misses)
+        ready = datetime.datetime.combine(exam.date() - datetime.timedelta(days=2), datetime.time(STUDY_HOURS[1])).timestamp()
+        if ready - now > 6 * 3600:
+            preferred, why = ready, "before your exam-ready days"
+    mine = topics(block["title"])
+    for b in blocks:
+        if b["course"] != block["course"] or b["uid"] == block["uid"] or b["start"] <= now or b["start"] >= preferred:
+            continue
+        m = block_method(b["title"], b["course"], b["start"])
+        if m == "mock":
+            preferred, why = b["start"], f"before your {focus_of(b['title'], b['course']).split(':')[0].strip().lower()}"
+            break
+        if mine & topics(b["title"]):
+            preferred, why = b["start"], "before you practise " + ", ".join(sorted(mine & topics(b["title"]))).title()
+            break
+    return preferred, hard, why
+
+
+def free_slots(busy: list[tuple[float, float]], start: float, end: float, length: float, load: dict,
+               same_course: dict) -> list[tuple[float, float]]:
+    """Every start time (on the quarter) where `length` fits in free time, best first."""
+    gap = 10 * 60
+    out = []
+    t = (int(start) // Q + 1) * Q
+    while t + length <= end:
+        day = datetime.datetime.fromtimestamp(t)
+        open_, close = (day.replace(hour=STUDY_HOURS[0], minute=0, second=0),
+                        day.replace(hour=STUDY_HOURS[1] % 24, minute=0, second=0))
+        if day < open_:
+            t = open_.timestamp(); continue
+        if t + length > close.timestamp():
+            t = (open_ + datetime.timedelta(days=1)).timestamp(); continue
+        clash = next((e for s0, e in busy if s0 - gap < t + length and e + gap > t), None)
+        if clash:
+            t = ((int(clash + gap) + Q - 1) // Q) * Q; continue
+        key = day.date().isoformat()
+        if load.get(key, 0) + length <= DAY_CAP * 3600:
+            hours_later = (t - start) / 3600
+            late = 4 if day.hour >= 21 else 0                       # late slots only when nothing earlier is free
+            stacked = 6 if same_course.get(key, 0) >= 2 else 0      # a third block of one course in a day
+            out.append((hours_later + late + stacked, t))
+        t += Q
+    return [(t, t + length) for _, t in sorted(out)]
+
+
+async def reschedule(uid: str, dry: bool = False) -> dict:
+    """Move a missed block; with dry, only say where it would go."""
+    conn = db()
+    block = conn.execute("select * from blocks where uid = ?", (uid,)).fetchone()
+    if not block or not block["course"]:
+        return {"kind": "none", "note": "Only course study blocks are moved."}
+    if not dry and conn.execute("select 1 from moves where from_uid = ? and undone is null", (uid,)).fetchone():
+        return {"kind": "none", "note": "Already moved."}
+    now = time.time()
+    _, exam = course_rules(block["course"])
+    end_window = (exam.timestamp() if exam else now + 14 * 86400)
+    events = await calendar_helper("events", str(int(now)), str(int(end_window + 86400)))
+    busy = [(e["start"], e["end"]) for e in events
+            if not e["allDay"] and not e["free"] and e["calendar"] not in IGNORE_CALENDARS]
+    for code in COURSES:                                           # finals: busy, and no study before one that day
+        _, ex = course_rules(code)
+        if ex and ex.timestamp() > now:
+            day_open = ex.replace(hour=0, minute=0).timestamp()
+            busy.append((day_open, ex.timestamp() + exam_minutes(code) * 60 + 1800))
+    blocks = [dict(r) for r in conn.execute("select * from blocks where start > ? order by start", (now - 86400,))]
+    load, same = {}, {}
+    for e in events:
+        if e["calendar"] == CALENDAR and not e["allDay"]:
+            key = datetime.datetime.fromtimestamp(e["start"]).date().isoformat()
+            load[key] = load.get(key, 0) + e["end"] - e["start"]
+            if block["course"] in e["title"]:
+                same[key] = same.get(key, 0) + 1
+    preferred, hard, why = deadline(block, blocks, now)
+    if dry == "debug":
+        days = {}
+        for d in range(7):
+            day = datetime.datetime.fromtimestamp(now).date() + datetime.timedelta(days=d)
+            o = datetime.datetime.combine(day, datetime.time(STUDY_HOURS[0])).timestamp()
+            c = datetime.datetime.combine(day, datetime.time(STUDY_HOURS[1])).timestamp()
+            spans = sorted((max(a, o), min(b, c)) for a, b in busy if b > o and a < c)
+            free, t = [], max(o, now)
+            for a, b in spans:
+                if a > t: free.append(round((a - t) / 3600, 2))
+                t = max(t, b)
+            if c > t: free.append(round((c - t) / 3600, 2))
+            days[day.isoformat()] = {"study_h": round(load.get(day.isoformat(), 0) / 3600, 1), "free_gaps_h": free}
+        fs = [e for e in events if e["calendar"] == CALENDAR][:3]
+        return {"preferred": preferred, "hard": hard, "why": why, "days": days,
+                "helper_ids": [(e["id"], e["local"], e["title"][:40]) for e in fs],
+                "block_uids": [(b["uid"], b["title"][:40]) for b in blocks if b["start"] > now][:3]}
+    full = block["end"] - block["start"]
+    focus = focus_of(block["title"], block["course"])
+    missed_at = datetime.datetime.fromtimestamp(block["start"]).strftime("%a %b %d %-I:%M %p")
+    start_from = now + 1800
+
+    def single(limit, length):
+        slots = free_slots(busy, start_from, limit, length, load, same)
+        return [slots[0]] if slots else None
+
+    def split(limit, total):
+        """Two or three sessions of 45–90 min on different days if possible (spacing), adding up to `total`."""
+        for chunk in (90 * 60, 60 * 60, 45 * 60):
+            picked, days, extra = [], set(), dict(load)
+            for s0, e0 in free_slots(busy, start_from, limit, chunk, extra, same):
+                day = datetime.datetime.fromtimestamp(s0).date()
+                if day in days or any(a0 - 600 < e0 and b0 + 600 > s0 for a0, b0 in picked):
+                    continue
+                picked.append((s0, e0)); days.add(day)
+                if sum(e - s for s, e in picked) >= total or len(picked) == 3:
+                    break
+            if len(picked) >= 2 and sum(e - s for s, e in picked) >= total * 0.95:
+                return sorted(picked)
+        return None
+
+    family = {"pretest_teach": "learn", "blurt": "learn", "mixed": "practice", "redo": "practice", "review": "practice",
+              "mock": "mock"}
+    mine_method = block_method(block["title"], block["course"], block["start"])
+    mine_family = family[mine_method]
+    others_busy = lambda b: [(s0, e0) for s0, e0 in busy if not (abs(s0 - b["start"]) < 60 and abs(e0 - b["end"]) < 60)]
+    room_after = lambda b: not any(s0 - 600 < b["end"] + 1800 and e0 + 600 > b["end"] for s0, e0 in others_busy(b))
+
+    def related(limit, strict):
+        """A later block of this course the catch-up can join. strict: it covers the same chapter or topic. Otherwise one
+        of the same kind of work (learning with learning, practice with practice), preferring one with room after it
+        to grow. A timed paper is never joined to anything, and nothing is joined to one."""
+        if mine_family == "mock":
+            return None
+        mine = topics(block["title"])
+        pool = [b for b in blocks
+                if b["course"] == block["course"] and b["uid"] != uid and start_from < b["start"] < limit
+                and "CATCH-UP" not in b["title"] and "+ catch-up" not in b["title"]
+                and family[block_method(b["title"], b["course"], b["start"])] != "mock"]
+        if strict:
+            return next((b for b in pool if mine & topics(b["title"])), None)
+        same = [b for b in pool if family[block_method(b["title"], b["course"], b["start"])] == mine_family][:5]
+        if mine_family == "learn":  # learning can also ride on a practice block of the course
+            same += [b for b in pool if b not in same][:3]
+        return next((b for b in same if room_after(b)), None)  # joining unrelated work only if it can grow to fit
+
+    two_thirds = max(45 * 60, round(full * 2 / 3 / Q) * Q)
+    if mine_family == "mock":  # a timed paper stays whole if it can, else a half paper, never split or joined
+        plans = [("new", preferred, why, lambda: single(preferred, full)),
+                 ("new", hard, "before the final", lambda: single(hard, full)),
+                 ("shorter", hard, "before the final", lambda: single(hard, two_thirds) if two_thirds < full else None),
+                 ("shorter", hard, "before the final (as a half paper)", lambda: single(hard, max(60 * 60, round(full / 2 / Q) * Q)))]
+    else:
+        plans = [  # in order of preference: whole, spaced, joined to the same topic, joined to the same kind of work,
+                   # then later or smaller
+            ("new", preferred, why, lambda: single(preferred, full)),
+            ("split", preferred, why, lambda: split(preferred, full) if full > 75 * 60 else None),
+            ("combined", preferred, why, lambda: related(preferred, strict=True)),
+            ("combined", preferred, why, lambda: related(preferred, strict=False)),
+            ("new", hard, "before the final", lambda: single(hard, full)),
+            ("split", hard, "before the final", lambda: split(hard, full) if full > 75 * 60 else None),
+            ("shorter", hard, "before the final", lambda: single(hard, two_thirds) if two_thirds < full else None),
+            ("combined", hard, "before the final", lambda: related(hard, strict=False)),
+            ("shorter", hard, "before the final", lambda: single(hard, 45 * 60) if full > 45 * 60 else None),
+        ]
+    for kind, limit, reason, find in plans:
+        found = find()
+        if not found:
+            continue
+        if kind == "combined":
+            joined = await combine(block, found, reason, focus, missed_at, events, busy, now, dry)
+            if joined:
+                return joined
+            continue
+        parts = found
+        total = sum(e - s for s, e in parts)
+        short = total < full * 0.95
+        when = "; ".join(f"{datetime.datetime.fromtimestamp(s0):%a %b %d, %-I:%M %p} ({int((e0 - s0) / 60)} min)"
+                         for s0, e0 in parts)
+        note = (f"{'Split into ' + str(len(parts)) + ' sessions' if len(parts) > 1 else 'Moved'}"
+                f"{', ' + str(int(total / 60)) + ' of ' + str(int(full / 60)) + ' min' if short else ''}: {when}, {reason}.")
+        if dry:
+            return {"kind": kind, "note": note, "parts": parts}
+        made_ids = []
+        for i, (s0, e0) in enumerate(parts, 1):
+            label = (f" (part {i} of {len(parts)})" if len(parts) > 1 else "") + (f" ({int(total / 60)} of {int(full / 60)} min)" if short and len(parts) == 1 else "")
+            title = f"STUDY · {block['course']} · CATCH-UP{label}: {focus}"
+            notes = (f"Moved here by Phial: you missed this on {missed_at}. Placed in free time {reason}"
+                     + (", split across days so it's spaced" if len(parts) > 1 else "")
+                     + (", shortened to fit" if short else "") + "." + (f"\n\n{block['notes']}" if block["notes"] else ""))
+            made = await calendar_helper("add", body={"calendar": CALENDAR, "title": title, "start": s0, "end": e0,
+                                                      "notes": notes, "alert": 10})
+            conn.execute("insert or replace into blocks (uid, title, course, start, end, notes) values (?, ?, ?, ?, ?, ?)",
+                         (made["id"], title, block["course"], s0, e0, notes))
+            conn.execute("insert into moves (from_uid, kind, to_uid, to_local, note, at) values (?, ?, ?, ?, ?, ?)",
+                         (uid, kind, made["id"], made["local"], note, now))
+            made_ids.append(made["id"])
+        conn.commit()
+        return {"kind": kind, "note": note, "to": made_ids, "parts": parts}
+    return {"kind": "none", "note": "No free time or related block left before the final, so it stays in your reviews "
+                                    "and the tutor brings it up."}
+
+
+async def combine(block, b, reason, focus, missed_at, events, busy, now, dry) -> dict:
+    """Join a missed block to a later one of the same course: lengthen it if there's room after, and add the task."""
+    conn = db()
+    local = next((e["local"] for e in events  # Calendar's scripting and EventKit name events differently: match by what they are
+                  if e["calendar"] == CALENDAR and e["title"] == b["title"] and abs(e["start"] - b["start"]) < 60), None)
+    if not local:
+        return None
+    others = [(s0, e0) for s0, e0 in busy if not (abs(s0 - b["start"]) < 60 and abs(e0 - b["end"]) < 60)]
+    extra = next((n for n in (60 * 60, 45 * 60, 30 * 60) if not any(s0 - 600 < b["end"] + n and e0 + 600 > b["end"]
+                                                                   for s0, e0 in others)), 0)
+    note = (f"Joined to your {datetime.datetime.fromtimestamp(b['start']):%a %b %d, %-I:%M %p} {block['course']} block "
+            f"({focus_of(b['title'], b['course']).split(':')[0].strip()}), {reason}"
+            + (f", which is {int(extra / 60)} min longer now." if extra else "; there was no room to lengthen it."))
+    if dry:
+        return {"kind": "combined", "note": note}
+    title = f"{b['title']}  [+ catch-up: {focus.split(':')[0].strip()}]"
+    notes = f"Catch-up joined by Phial (missed {missed_at}): {focus}\n\n" + (b["notes"] or "")
+    await calendar_helper("update", body={"local": local, "title": title, "notes": notes, "end": b["end"] + extra})
+    conn.execute("update blocks set title = ?, notes = ?, end = ? where uid = ?", (title, notes, b["end"] + extra, b["uid"]))
+    conn.execute("insert into moves (from_uid, kind, to_uid, to_local, prev, note, at) values (?, ?, ?, ?, ?, ?, ?)",
+                 (block["uid"], "combined", b["uid"], local,
+                  json.dumps({"title": b["title"], "notes": b["notes"], "end": b["end"]}), note, now))
+    conn.commit()
+    return {"kind": "combined", "note": note, "to": [b["uid"]]}
+
+
+async def undo_move(uid: str) -> dict:
+    conn = db()
+    moves = conn.execute("select * from moves where from_uid = ? and undone is null order by id desc", (uid,)).fetchall()
+    for move in moves:
+        if move["kind"] == "combined":
+            prev = json.loads(move["prev"])
+            await calendar_helper("update", body={"local": move["to_local"], **prev})
+            conn.execute("update blocks set title = ?, notes = ?, end = ? where uid = ?",
+                         (prev["title"], prev["notes"], prev["end"], move["to_uid"]))
+        else:
+            try:
+                await calendar_helper("delete", body={"local": move["to_local"]})
+            except RuntimeError:
+                pass  # already deleted in Calendar
+            conn.execute("delete from blocks where uid = ?", (move["to_uid"],))
+        conn.execute("update moves set undone = ? where id = ?", (time.time(), move["id"]))
+    conn.commit()
+    return {"ok": bool(moves)}
+
+
 # ---------- the path: one research-backed order for the day, shared by Home, the plan, courses and chats ----------
 # design/research.md has the evidence. A course's phase comes from the days left to its final; each calendar block
 # gets the study method that fits its kind of work and that phase; the day opens with a short retrieval warm-up and
@@ -295,7 +598,9 @@ def block_method(title: str, course: str, start: float | None = None) -> str:
     ph = phase(course, on)["name"] if course else "Learn"
     if ph == "Exam day": return "review"          # on the day: only what's due, then rest
     rest = re.sub(r"^STUDY\s*·\s*", "", title, flags=re.I)
-    head = (rest.split("·", 1)[1] if "·" in rest else rest).split(":", 1)[0].upper()
+    rest = rest.split("·", 1)[1] if "·" in rest else rest
+    rest = re.sub(r"^\s*CATCH-UP[^:]*:\s*", "", rest, flags=re.I)  # a catch-up keeps the method of what it replaces
+    head = rest.split(":", 1)[0].upper()
     if any(k in head for k in ("MARK", "REDO", "MISSES")): return "redo"
     if any(k in head for k in ("TIMED", "MOCK", "PRACTICE FINAL", "PRACTICE MIDTERM", "PAST FINAL", "SAMPLE FINAL")):
         return "mock"
@@ -681,13 +986,17 @@ async def plan(request: Request):
     chats = {}
     for c in db().execute("select id, block_uid, title from chats where block_uid is not null order by updated desc"):
         chats.setdefault(c["block_uid"], []).append({"id": c["id"], "title": c["title"]})
+    moved = {r["from_uid"]: dict(r) for r in db().execute("select * from moves where undone is null")}
     out = []
     for r in rows:
         m = block_method(r["title"], r["course"], r["start"])
         out.append({**dict(r), "method": m, "label": METHODS[m][0], "why": METHODS[m][1], "send": METHODS[m][2],
-                    "chats": chats.get(r["uid"], [])})
+                    "chats": chats.get(r["uid"], []),
+                    "move": (moved.get(r["uid"]) or {}).get("note")})
+    unmoved = db().execute("select count(*) from blocks where status = 'missed' and course != '' and end < ? and uid not in "
+                           "(select from_uid from moves where undone is null)", (time.time(),)).fetchone()[0]
     return JSONResponse({"calendar": CALENDAR, "synced": plan_state["synced"], "error": plan_state["error"],
-                         "blocks": out, "phases": {c: phase(c) for c in COURSES}})
+                         "unmoved": unmoved, "blocks": out, "phases": {c: phase(c) for c in COURSES}})
 
 
 async def plan_sync(_):
@@ -700,7 +1009,46 @@ async def plan_mark(request: Request):
     conn = db()
     conn.execute("update blocks set status = ?, marked = ? where uid = ?", (status, time.time(), body.get("uid")))
     conn.commit()
-    return JSONResponse({"ok": True, "status": status})
+    move = None
+    try:
+        if status == "missed" and body.get("move", True):
+            move = await reschedule(body.get("uid"))
+            if move.get("kind") not in ("none", "error"):
+                plan_state["task"] = asyncio.create_task(sync_plan())  # the calendar's own ids for the new blocks
+        elif status != "missed":
+            if (await undo_move(body.get("uid")))["ok"]:  # done after all, or cleared: the catch-up isn't needed
+                plan_state["task"] = asyncio.create_task(sync_plan())
+    except Exception as error:  # the tick still counts; say why it couldn't be moved
+        move = {"kind": "error", "note": f"Couldn't move it: {error}"}
+    return JSONResponse({"ok": True, "status": status, "move": move})
+
+
+async def plan_propose(request: Request):
+    try:
+        return JSONResponse(await reschedule(request.query_params["uid"], dry=request.query_params.get("debug") or True))
+    except Exception as error:
+        return JSONResponse({"kind": "error", "note": str(error)})
+
+
+async def plan_move_missed(_):
+    """Move every missed block that hasn't been moved yet, oldest first (each move sees the ones before it)."""
+    conn = db()
+    rows = conn.execute("select uid from blocks where status = 'missed' and course != '' and uid not in "
+                        "(select from_uid from moves where undone is null) order by start").fetchall()
+    results = []
+    for r in rows:
+        try:
+            results.append({"uid": r["uid"], **(await reschedule(r["uid"]))})
+        except Exception as error:
+            results.append({"uid": r["uid"], "kind": "error", "note": str(error)})
+    if any(x["kind"] not in ("none", "error") for x in results):
+        await sync_plan()
+    return JSONResponse({"results": results})
+
+
+async def plan_undo(request: Request):
+    body = await request.json()
+    return JSONResponse(await undo_move(body.get("uid")))
 
 
 async def path(request: Request):
@@ -733,7 +1081,8 @@ async def lifespan(_app):
 app = Starlette(routes=[
     Route("/", page), Route("/c/{id}", page), Route("/course/{code}", page), Route("/plan", page),
     Route("/api/plan", plan), Route("/api/plan/sync", plan_sync, methods=["POST"]),
-    Route("/api/plan/mark", plan_mark, methods=["POST"]), Route("/api/path", path),
+    Route("/api/plan/mark", plan_mark, methods=["POST"]), Route("/api/plan/undo", plan_undo, methods=["POST"]),
+    Route("/api/plan/propose", plan_propose), Route("/api/plan/move-missed", plan_move_missed, methods=["POST"]), Route("/api/path", path),
     Route("/api/path/tick", tick, methods=["POST"]),
     Route("/api/courses", courses), Route("/api/chats", chats), Route("/api/chats/{id}", chat),
     Route("/api/chats/{id}", delete_chat, methods=["DELETE"]),

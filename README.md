@@ -17,7 +17,14 @@ study it with the tutor. The tutor is told which blocks you're behind on.
 Everything follows one **path** (see [design/research.md](design/research.md), section 12): each day runs warm-up
 retrieval, then each planned block with the study method that fits it and the course's phase (Learn, Practise,
 Exam-ready, exam day), then a two-minute blurt. Home shows today's path, each course shows its phase and next step,
-and a chat started from a step shows that step above it, so ticking it done anywhere ticks it everywhere. Calendar stays where you plan; Phial
+and a chat started from a step shows that step above it, so ticking it done anywhere ticks it everywhere.
+
+**Missed a block?** Tick it missed and Phial moves it into free time on your calendar (it reads every calendar,
+repeating classes and shifts included, through a small EventKit helper in the Mac app). It lands before the final and
+before whatever builds on it (the course's next mock, or a later block on the same chapter), with new material kept
+out of the last two days. It stays whole if it fits, else it's split across days, joined to a related block of
+the same course (lengthened if there's room), or shortened. Each move says why and can be undone; ticking the original
+done later undoes it. `study_hours` and `max_study_hours_per_day` in `config.json` set the limits. Calendar stays where you plan; Phial
 re-reads it every ten minutes or when you press Sync (the first time, macOS asks to let Phial read Calendar).
 
 ## Set up

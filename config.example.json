@@ -4,6 +4,11 @@
   "folder": "~/Documents/Finals",
   "music": "",
   "calendar": "",
+  "study_hours": [
+    8,
+    23
+  ],
+  "max_study_hours_per_day": 10,
   "courses": {
     "BIOL 1000": {
       "folder": "BIOL 1000 Cell Biology",

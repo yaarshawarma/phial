@@ -119,6 +119,13 @@ more than a week out, **Learn** (pretest, worked examples, reviews); 3–7 days,
 reviews); 1–2 days, **Exam-ready** (mock exams and misses, nothing new); exam day, **review only**. Ticking a step done or
 missed is how the tutor knows what you're behind on: unticked past steps are brought into practice.
 
+**A missed block is moved, not dropped.** It goes to free time before the work that depends on it (learning comes
+before practising the same chapter, and before the course's next mock), and new material stays out of the exam-ready
+days. If there's no room for it whole, it's split across days (spacing, section 3), or joined to a block on the same
+topic, or of the same kind of work, rather than squeezed into a late night (section 11). Days are capped so no
+catch-up piles on more study than a day can hold. A timed paper is never split or merged: if needed it becomes a
+half paper, still timed (section 1).
+
 ## Left out, and why
 - Highlighting, rereading, summary-making: low utility (section 1).
 - Learning-styles matching: no good evidence that it works, so not offered.

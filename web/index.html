@@ -339,6 +339,16 @@ textarea::placeholder { color:var(--dim); font-style:italic; }
 #blk .method p { margin:4px 0 0; font-size:14.5px; color:var(--ash); font-style:italic; }
 #blk .linked { margin-top:12px; font-size:14.5px; }
 #blk .linked a { display:block; color:var(--ash); padding:2px 0; } #blk .linked a:hover { color:var(--ink); }
+/* a missed block moved to free time: the notice, with Undo */
+#toast { position:fixed; left:50%; bottom:26px; transform:translate(-50%, 20px); opacity:0; pointer-events:none; z-index:30; max-width:min(640px, 90vw);
+         padding:12px 18px; display:flex; gap:18px; align-items:baseline; background:var(--deep); border:1px solid var(--shade); border-left:2px solid var(--spirit);
+         font-size:15px; color:var(--ash); transition:opacity .2s, transform .2s; }
+#toast.on { opacity:1; transform:translate(-50%, 0); pointer-events:auto; }
+#toast b { font:11px var(--cap); letter-spacing:.14em; text-transform:uppercase; color:var(--spirit); font-weight:400; display:block; }
+#toast .act { font-size:11px; padding:0; }
+#toast.warn { border-left-color:var(--ember); } #toast.warn b { color:var(--ember); }
+.blk.catchup { border-left-style:double; border-left-width:3px; border-left-color:var(--spirit); }
+#blk .moved { margin-top:12px; font-size:14.5px; color:var(--spirit); }
 @media (prefers-reduced-motion: reduce) { .dust { display:none; } * { animation:none !important; } }
 @media (max-width: 900px) { body { grid-template-columns:240px 1fr; } #log, form, .bar { padding-left:22px; padding-right:22px; } .course .nm { display:none; } .road::before { left:64px; } .stop { grid-template-columns:52px 1fr auto; gap:0 26px; } .stop::before { left:61px; } }
 </style>
@@ -387,6 +397,7 @@ textarea::placeholder { color:var(--dim); font-style:italic; }
 </aside>
 <main>
   <div id="blk" aria-live="polite"></div>
+  <div id="toast" role="status" aria-live="polite"></div>
   <div class="dust" id="dust"></div>
   <div class="bar"><div class="crumbs" id="crumbs"></div><div class="acts" id="bar-acts"></div></div>
   <div id="log"><div class="col" id="inner"></div></div>
@@ -589,6 +600,26 @@ async function showChat(id) {
   bar(); drawCourses(); loadChats(); Timer.refresh(); scrollDown(true);
 }
 
+// ---------- a missed block is moved to free time by the server; this says where, with Undo ----------
+let toastTimer;
+function showMove(uid, move, after) {
+  if (!move || move.kind === "none" && !move.note) return;
+  const t = $("#toast"), warn = move.kind === "none" || move.kind === "error";
+  t.className = "on" + (warn ? " warn" : "");
+  t.innerHTML = `<span><b>${warn ? "Not moved" : move.kind === "combined" ? "Joined to a later block" : "Moved to free time"}</b>${esc(move.note)}</span>
+    ${warn ? "" : `<button class="act" id="toast-undo">Undo</button>`}<button class="act" id="toast-x">✕</button>`;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("on"), 14000);
+  $("#toast-x").onclick = () => t.classList.remove("on");
+  $("#toast-undo")?.addEventListener("click", async () => {
+    await fetch("/api/plan/undo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ uid }) });
+    t.classList.remove("on"); after?.();
+  });
+}
+async function markBlock(uid, status) {   // every Done/Missed on a calendar block goes through here
+  const r = await (await fetch("/api/plan/mark", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ uid, status }) })).json();
+  return r;
+}
+
 // ---------- the path: today's steps in a research-backed order (design/research.md, "The path") ----------
 // The server orders the day: a retrieval warm-up, each calendar block with the method that fits it and the course's
 // phase, then a blurt to close the day. Home shows it, each course shows its next step, a chat started from a step
@@ -611,7 +642,8 @@ const Path = (() => {
 
   async function tick(st, status) {
     status = st.status === status ? null : status;               // the lit tick again clears it
-    if (st.kind === "block") await post("/api/plan/mark", { uid: st.key, status }); else await post("/api/path/tick", { key: st.key, status });
+    if (st.kind === "block") { const r = await markBlock(st.key, status); showMove(st.key, r.move, () => view === "home" ? home() : route()); }
+    else await post("/api/path/tick", { key: st.key, status });
     st.status = status;
   }
 
@@ -714,8 +746,10 @@ const Plan = (() => {
   async function mark(uid, status) {
     const b = blocks.find(x => x.uid === uid) || {};
     status = b.status === status ? null : status;          // clicking the lit tick again clears it
-    await fetch("/api/plan/mark", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ uid, status }) });
+    const r = await markBlock(uid, status);
     b.status = status;
+    showMove(uid, r.move, () => load());
+    if (r.move && !["none", "error"].includes(r.move.kind)) setTimeout(load, 300);   // show the new or longer block
     if (view === "plan") { draw(); if (open === uid) detail(uid); }
   }
 
@@ -746,6 +780,7 @@ const Plan = (() => {
       <div class="sum">${blocks.length ? `${blocks.length} block${blocks.length === 1 ? "" : "s"} this week · <b class="d">${done} done</b> · <b class="m">${missed} missed</b>${behind ? ` · ${behind} past and not ticked` : ""}` : "No study blocks this week."}</div></div>
 </div>`;
     if (r.error) html += `<div class="note">Couldn't read the calendar: ${esc(r.error)}</div>`;
+    if (r.unmoved) html += `<div class="note">${r.unmoved} missed block${r.unmoved === 1 ? " hasn't" : "s haven't"} been moved yet. <button class="act go" id="pl-move" style="padding:0;margin-left:10px">Move ${r.unmoved === 1 ? "it" : "them"} to free time</button></div>`;
     html += `<div class="pl-days" style="--h:${H}px"><div></div>${days.map(d => {
       const ex = exams.filter(e => sameDay(e.at, d)).map(e => e.code).join(", ");
       return `<div class="${sameDay(d, now) ? "today" : ""}">${fmtDate(d, { weekday:"short" })}<b>${d.getDate()}</b><small>${ex ? "final · " + ex : ""}</small></div>`; }).join("")}</div>`;
@@ -764,7 +799,7 @@ const Plan = (() => {
       let col = mine.map(b => {
         const t0 = Math.max(b.start * 1000, +d), t1 = Math.min(b.end * 1000, +end);
         const st = state(b), mark = st === "done" ? "✓ done" : st === "missed" ? "missed" : "";
-        return `<button class="blk ${st} ${open === b.uid ? "sel" : ""}" data-uid="${esc(b.uid)}" title="${esc(b.title)}"
+        return `<button class="blk ${st} ${/CATCH-UP|\+ catch-up/.test(b.title) ? "catchup" : ""} ${open === b.uid ? "sel" : ""}" data-uid="${esc(b.uid)}" title="${esc(b.title)}"
           style="top:${Math.max(0, y(t0))}px;height:${Math.max(22, y(t1) - Math.max(0, y(t0)) - 2)}px;left:${b.lane / b.n * 100}%;width:calc(${100 / b.n}% - 3px)">
           <span class="c"><span>${esc(b.course || "Study")} · ${hm(b.start)}</span><span>${mark}</span></span><span class="t">${esc(task(b))}</span></button>`;
       }).join("");
@@ -775,6 +810,14 @@ const Plan = (() => {
     }).join("") + `</div>`;
     html += `<div class="pl-key"><span><i></i>coming up</span><span><i class="done"></i>done</span><span><i class="missed"></i>missed</span><span><i class="behind"></i>past, not ticked</span><span>Click a block to see the task and tick it. Plan in Calendar; this follows it.</span></div>`;
     $("#inner").innerHTML = html;
+    $("#pl-move")?.addEventListener("click", async () => {
+      $("#pl-move").textContent = "Finding free time…";
+      const res = await (await fetch("/api/plan/move-missed", { method: "POST" })).json();
+      const moved = res.results.filter(x => !["none", "error"].includes(x.kind));
+      $("#toast").className = "on"; $("#toast").innerHTML = `<span><b>${moved.length} of ${res.results.length} moved</b>${res.results.map(x => esc(x.note)).join("<br>")}</span><button class="act" id="toast-x">✕</button>`;
+      $("#toast-x").onclick = () => $("#toast").classList.remove("on");
+      load();
+    });
     $("#pl-prev").onclick = () => { weekStart = addDays(weekStart, -7); load(); };
     $("#pl-next").onclick = () => { weekStart = addDays(weekStart, 7); load(); };
     $("#pl-today").onclick = () => { weekStart = monday(new Date()); load(); };
@@ -794,11 +837,13 @@ const Plan = (() => {
       <div class="task">${esc(task(b))}</div>
       ${b.notes ? `<div class="notes">${esc(b.notes).replace(/https?:\/\/[^\s<]+/g, u => `<a href="${u}" target="_blank" style="color:var(--spirit);border-bottom:1px solid var(--spirit-dim)">${u.length > 48 ? u.slice(0, 46) + "…" : u}</a>`)}</div>` : ""}
       <div class="ticks"><button class="act done ${b.status === "done" ? "on" : ""}" data-s="done">✓ Done</button><button class="act missed ${b.status === "missed" ? "on" : ""}" data-s="missed">Missed</button></div>
+      ${b.move ? `<div class="moved">⟲ ${esc(b.move)} <button class="act" id="blk-undo" style="font-size:10.5px;padding:0;margin-left:8px">Undo</button></div>` : ""}
       <div class="method"><b>Method · ${esc(b.label)}</b><p>${esc(b.why)}</p></div>
       ${c ? `<button class="act go study" id="blk-study">${b.chats.length ? "Start another chat for this step" : "Start this step"}</button>` : ""}
       ${b.chats.length ? `<div class="linked"><div class="label" style="margin-top:8px">Chats for this step</div>${b.chats.map(x => `<a href="/c/${x.id}">${esc(x.title)}</a>`).join("")}</div>` : ""}`;
     $("#blk").classList.add("open");
     $("#blk-x").onclick = close;
+    $("#blk-undo")?.addEventListener("click", async () => { await fetch("/api/plan/undo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ uid }) }); b.move = null; await load(); detail(uid); });
     $("#blk").querySelectorAll(".ticks .act").forEach(x => x.onclick = () => mark(uid, x.dataset.s));
     $("#blk-study")?.addEventListener("click", () => { close(); Path.start({ ...b, key: b.uid, kind: "block", task: b.title }, true); });
   }

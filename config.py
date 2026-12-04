@@ -12,3 +12,7 @@ COURSES = {code: c["folder"] for code, c in CONFIG["courses"].items()}      # sh
 STARTERS = {code: c.get("starters", []) for code, c in CONFIG["courses"].items()}
 MUSIC = CONFIG.get("music", "")                       # a YouTube video or playlist link to play while you focus
 CALENDAR = CONFIG.get("calendar", "")                 # an Apple Calendar of study blocks to show and check off
+STUDY_HOURS = CONFIG.get("study_hours", [8, 23])     # when a missed block may be moved to (start hour, end hour)
+DAY_CAP = CONFIG.get("max_study_hours_per_day", 10)  # no day gets more study than this from moves
+IGNORE_CALENDARS = set(CONFIG.get("ignore_calendars", ["Birthdays", "Canadian Holidays", "US Holidays", "Holidays",
+                                                       "Siri Suggestions", "Scheduled Reminders"]))
