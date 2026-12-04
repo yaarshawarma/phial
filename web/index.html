@@ -997,7 +997,7 @@ const Path = (() => {
       const st = steps.find(x => x.key === el.dataset.key);
       el.querySelector("[data-go]").onclick = () => start(st);
       el.querySelector("[data-toggle]").onclick = () => el.classList.toggle("open");
-      el.querySelectorAll(".tk .act").forEach(b => b.onclick = async () => { await tick(st, b.dataset.s); await load(); redraw(); });
+      el.querySelectorAll(".tkb").forEach(b => b.onclick = async e => { e.stopPropagation(); await tick(st, b.dataset.s); await load(); redraw(); });
     });
   }
 
