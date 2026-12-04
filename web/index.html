@@ -94,10 +94,23 @@ main { position:relative; display:flex; flex-direction:column; height:100vh; min
        background:radial-gradient(ellipse 70% 45% at 55% -8%, var(--mist), transparent 70%),
                   radial-gradient(ellipse 120% 90% at 50% 50%, transparent 55%, rgba(0,0,0,.5)); }
 .dust { position:absolute; inset:0; pointer-events:none; overflow:hidden; z-index:0; }
-/* the lantern: a warm glow that trails the cursor, as if you were carrying a light through the mist */
-#glow { position:absolute; inset:0; pointer-events:none; z-index:0; opacity:0; transition:opacity .8s ease;
-        background:radial-gradient(circle 560px at var(--gx, 50%) var(--gy, 40%), rgba(217,160,102,.035), rgba(169,214,229,.012) 50%, transparent 78%); }
+/* the lantern: light carried through the mist. Three layers move at different speeds (a wide far haze that lags, a
+   nearer warm bloom, a small pale heart that keeps up), so it reads as depth rather than a flat disc; a film of grain
+   dithers the gradients so they don't band into rings, and motes near the light catch it. */
+#glow { position:absolute; inset:0; pointer-events:none; z-index:0; overflow:hidden; opacity:0; transition:opacity 1.2s ease; }
 #glow.lit { opacity:1; }
+#glow i { position:absolute; left:0; top:0; border-radius:50%; will-change:transform; mix-blend-mode:screen; }
+#glow .far { width:1300px; height:900px; margin:-450px 0 0 -650px; filter:blur(30px);
+  background:radial-gradient(closest-side, rgba(150,110,70,.075), rgba(150,110,70,.05) 25%, rgba(110,120,130,.03) 50%,
+             rgba(80,110,130,.012) 75%, transparent); }
+#glow .near { width:620px; height:520px; margin:-260px 0 0 -310px; filter:blur(24px);
+  background:radial-gradient(closest-side, rgba(217,165,105,.09), rgba(217,165,105,.055) 30%, rgba(200,150,100,.022) 60%, transparent); }
+#glow .heart { width:180px; height:180px; margin:-90px 0 0 -90px; filter:blur(18px);
+  background:radial-gradient(closest-side, rgba(245,222,180,.07), rgba(236,200,150,.03) 50%, transparent); }
+main::after { content:""; position:absolute; inset:0; pointer-events:none; z-index:0; opacity:.06; mix-blend-mode:overlay;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+.dust span { transition:box-shadow .6s ease, background-color .6s ease; }
+.dust span.lit { background:#f0d9b0; box-shadow:0 0 6px 1px rgba(236,196,140,.55); }
 .dust span { position:absolute; border-radius:50%; background:var(--ink); opacity:0; animation:drift linear infinite; }
 .dust span.cold { background:var(--spirit); }
 .bar { position:relative; z-index:1; display:flex; justify-content:space-between; align-items:center; gap:20px; padding:14px 40px; border-bottom:1px solid var(--shade); min-height:52px; }
@@ -402,7 +415,7 @@ textarea::placeholder { color:var(--dim); font-style:italic; }
 <main>
   <div id="blk" aria-live="polite"></div>
   <div id="toast" role="status" aria-live="polite"></div>
-  <div id="glow"></div>
+  <div id="glow"><i class="far"></i><i class="near"></i><i class="heart"></i></div>
   <div class="dust" id="dust"></div>
   <div class="bar"><div class="crumbs" id="crumbs"></div><div class="acts" id="bar-acts"></div></div>
   <div id="log"><div class="col" id="inner"></div></div>
@@ -1206,22 +1219,38 @@ function offerBlurt() {
   $("#blurt-no").onclick = () => $("#blurt-offer").remove();
 }
 
-// the lantern: the glow eases after the cursor rather than snapping to it (it jumps straight there if motion is reduced)
+// the lantern: each layer eases after the cursor at its own pace (far haze slowest), and motes within reach glow.
+// With reduced motion the layers jump straight there and the motes stay as they are.
 (() => {
   const main = $("main"), glow = $("#glow"), still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let x = 0, y = 0, gx = 0, gy = 0, frame = 0;
+  const layers = [[".far", .045], [".near", .1], [".heart", .22]].map(([sel, k]) => ({ el: glow.querySelector(sel), k, x: 0, y: 0 }));
+  let x = 0, y = 0, frame = 0, tick = 0;
   const draw = () => {
-    gx += (x - gx) * (still ? 1 : .12); gy += (y - gy) * (still ? 1 : .12);
-    glow.style.setProperty("--gx", gx + "px"); glow.style.setProperty("--gy", gy + "px");
-    frame = Math.abs(x - gx) + Math.abs(y - gy) > .5 ? requestAnimationFrame(draw) : 0;
+    let moving = false;
+    for (const l of layers) {
+      l.x += (x - l.x) * (still ? 1 : l.k); l.y += (y - l.y) * (still ? 1 : l.k);
+      l.el.style.transform = `translate3d(${l.x.toFixed(1)}px, ${l.y.toFixed(1)}px, 0)`;
+      if (Math.abs(x - l.x) + Math.abs(y - l.y) > .5) moving = true;
+    }
+    if (!still && tick++ % 4 === 0) {  // light the motes near the heart of the lantern
+      const r = main.getBoundingClientRect(), h = layers[1];
+      for (const m of $("#dust").children) {
+        const b = m.getBoundingClientRect();
+        m.classList.toggle("lit", Math.hypot(b.left - r.left - h.x, b.top - r.top - h.y) < 170);
+      }
+    }
+    frame = moving ? requestAnimationFrame(draw) : 0;
   };
   main.addEventListener("pointermove", e => {
     const r = main.getBoundingClientRect();
     x = e.clientX - r.left; y = e.clientY - r.top;
-    if (!glow.classList.contains("lit")) { gx = x; gy = y; glow.classList.add("lit"); }
+    if (!glow.classList.contains("lit")) { for (const l of layers) { l.x = x; l.y = y; } glow.classList.add("lit"); }
     if (!frame) frame = requestAnimationFrame(draw);
   });
-  main.addEventListener("pointerleave", () => glow.classList.remove("lit"));
+  main.addEventListener("pointerleave", () => {
+    glow.classList.remove("lit");
+    for (const m of $("#dust").children) m.classList.remove("lit");
+  });
 })();
 
 // dust: a few slow motes rising through the mist
