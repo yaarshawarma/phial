@@ -259,6 +259,21 @@ h3.head::after { content:""; flex:1; height:1px; background:var(--shade); }
 .turn + .turn { margin-top:40px; }
 .q { margin:30px 0 14px auto; width:fit-content; max-width:78%; color:var(--ash); white-space:pre-wrap; font-size:16px;
      background:rgba(232,228,216,.045); border-radius:14px; padding:7px 15px; }
+.q .qq { margin:2px 0 6px; padding:2px 0 2px 10px; border-left:2px solid var(--spirit-dim); color:var(--dim); font-size:14px;
+         max-height:4.6em; overflow:hidden; -webkit-mask-image:linear-gradient(#000 70%, transparent); mask-image:linear-gradient(#000 70%, transparent); }
+.quote { max-width:740px; margin:0 auto 8px; display:flex; gap:10px; align-items:flex-start; padding:7px 10px 7px 12px;
+         border-left:2px solid var(--spirit-dim); background:rgba(232,228,216,.035); border-radius:0 9px 9px 0; }
+.quote[hidden] { display:none; }
+.quote .qt { flex:1; color:var(--ash); font-size:14px; white-space:pre-wrap; max-height:3.9em; overflow:hidden;
+             -webkit-mask-image:linear-gradient(#000 65%, transparent); mask-image:linear-gradient(#000 65%, transparent); }
+.quote button { color:var(--dim); font-size:12px; padding:2px 4px; border-radius:5px; }
+.quote button:hover { color:var(--ink); }
+#q-pill { position:fixed; z-index:35; display:flex; align-items:center; gap:6px; padding:5px 12px; font-size:13.5px;
+          color:var(--ink); background:#141b24; border:1px solid var(--shade); border-radius:999px;
+          box-shadow:0 6px 20px rgba(0,0,0,.45); animation:qpop .14s ease-out; }
+#q-pill[hidden] { display:none; }
+#q-pill:hover { border-color:var(--spirit-dim); color:var(--spirit); }
+@keyframes qpop { from { opacity:0; transform:translateY(-3px); } }
 details.trace { color:var(--dim); font-size:14.5px; margin:4px 0 12px; }
 details.trace summary { cursor:pointer; list-style:none; }
 details.trace summary:hover { color:var(--ash); }
@@ -549,6 +564,7 @@ main.reading #flies { opacity:.45; } main.reading .dust { opacity:.5; } main.rea
   <form id="form" hidden>
     <div class="conf" id="conf" hidden><span>How sure are you?</span>
       <button type="button" data-c="sure">Sure</button><button type="button" data-c="unsure">Unsure</button><button type="button" data-c="guess">Guessing</button></div>
+    <div class="quote" id="quote" hidden><div class="qt" id="quote-text"></div><button type="button" id="quote-x" title="Remove the quote" aria-label="Remove the quote">✕</button></div>
     <div class="box">
       <textarea id="input" rows="1" placeholder="Ask a question about this course…"></textarea>
       <button type="button" class="act" id="quiz" title="One exam-style question at a time, weighted to your weak topics">Quiz me</button>
@@ -635,19 +651,88 @@ async function loadChats() {
   $("#chats").querySelectorAll(".chat").forEach(row => row.oncontextmenu = e => {   // right-click: Open / Delete
     e.preventDefault();
     const id = row.querySelector(".del").dataset.id;
-    let m = $("#ctx");
-    if (!m) { m = document.createElement("div"); m.id = "ctx"; document.body.append(m);
-              addEventListener("pointerdown", ev => { if (!m.contains(ev.target)) m.hidden = true; });
-              addEventListener("keydown", ev => { if (ev.key === "Escape") m.hidden = true; });
-              addEventListener("blur", () => m.hidden = true); }
-    m.innerHTML = `<button data-a="open">Open</button><button data-a="del" class="danger">Delete chat</button>`;
-    m.hidden = false;
-    m.style.left = Math.min(e.clientX, innerWidth - 170) + "px"; m.style.top = Math.min(e.clientY, innerHeight - 90) + "px";
-    m.querySelector('[data-a="open"]').onclick = () => { m.hidden = true; go(`/c/${id}`); };
-    m.querySelector('[data-a="del"]').onclick = () => { m.hidden = true; Trash.put(id); };
+    menu(e, [["Open", () => go(`/c/${id}`)], ["Delete chat", () => Trash.put(id), "danger"]]);
   });
   return list;
 }
+
+// ---------- a small right-click menu: menu(event, [[label, action, class?], …]) ----------
+function menu(e, items) {
+  let m = $("#ctx");
+  if (!m) { m = document.createElement("div"); m.id = "ctx"; document.body.append(m);
+            addEventListener("pointerdown", ev => { if (!m.contains(ev.target)) m.hidden = true; });
+            addEventListener("keydown", ev => { if (ev.key === "Escape") m.hidden = true; });
+            addEventListener("blur", () => m.hidden = true); }
+  m.innerHTML = items.map(([label, , cls], i) => `<button data-i="${i}" class="${cls || ""}">${label}</button>`).join("");
+  m.hidden = false;
+  m.style.left = Math.min(e.clientX, innerWidth - 170) + "px";
+  m.style.top = Math.min(e.clientY, innerHeight - 12 - 34 * items.length) + "px";
+  m.querySelectorAll("button").forEach(b => b.onclick = () => { m.hidden = true; items[b.dataset.i][1](); });
+}
+
+// ---------- quote-reply: select text in an answer, then Reply (or right-click) to ask about that part ----------
+const Quote = (() => {
+  let text = "";
+  const pill = document.createElement("button");
+  pill.id = "q-pill"; pill.type = "button"; pill.hidden = true;
+  pill.innerHTML = `<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4 2 8l4 4"/><path d="M2 8h8a4 4 0 0 1 4 4v1"/></svg>Reply`;
+  document.body.append(pill);
+  function picked() {   // the selected text, if it sits inside one tutor answer
+    const sel = getSelection();
+    if (!sel || sel.isCollapsed || !sel.rangeCount) return null;
+    const r = sel.getRangeAt(0), host = n => (n.nodeType === 1 ? n : n.parentElement)?.closest(".answer");
+    const a = host(r.startContainer);
+    if (!a || a !== host(r.endContainer)) return null;
+    const box = document.createElement("div");   // maths comes back as its TeX, not KaTeX's doubled text
+    box.style.cssText = "position:fixed;left:-9999px;top:0;white-space:pre-wrap";
+    box.append(r.cloneContents());
+    box.querySelectorAll(".katex-display, .katex").forEach(k => {
+      const tex = k.querySelector('annotation[encoding="application/x-tex"]')?.textContent;
+      if (tex != null) k.replaceWith(k.classList.contains("katex-display") ? `$$${tex}$$` : `$${tex}$`);
+    });
+    document.body.append(box);
+    const t = box.innerText.replace(/\n{3,}/g, "\n\n").trim();
+    box.remove();
+    return t ? { t, r } : null;
+  }
+  function place() {
+    const p = picked();
+    if (!p) { pill.hidden = true; return; }
+    const rects = p.r.getClientRects(), last = rects[rects.length - 1] || p.r.getBoundingClientRect();
+    pill.hidden = false;
+    pill.style.left = Math.max(8, Math.min(last.right - pill.offsetWidth / 2, innerWidth - pill.offsetWidth - 8)) + "px";
+    pill.style.top = Math.min(last.bottom + 8, innerHeight - 40) + "px";
+  }
+  function set(t) {
+    text = t.length > 600 ? t.slice(0, 600).trimEnd() + "…" : t;
+    $("#quote-text").textContent = text;
+    $("#quote").hidden = false;
+    pill.hidden = true; getSelection().removeAllRanges();
+    $("#input").placeholder = "Ask about this part…"; $("#input").focus();
+  }
+  function clear() { text = ""; $("#quote").hidden = true; $("#input").placeholder = "Ask a question about this course…"; }
+  pill.onpointerdown = e => e.preventDefault();   // keep the selection while clicking
+  pill.onclick = () => { const p = picked(); if (p) set(p.t); };
+  addEventListener("mouseup", () => setTimeout(place, 0));
+  addEventListener("keyup", e => { if (e.shiftKey || e.key.startsWith("Arrow")) place(); });
+  addEventListener("selectionchange", () => { if (!picked()) pill.hidden = true; });
+  $("#log").addEventListener("scroll", () => { pill.hidden = true; }, { passive: true });
+  $("#log").addEventListener("contextmenu", e => {
+    const p = picked();
+    if (!p || !e.target.closest(".answer")) return;
+    e.preventDefault();
+    menu(e, [["Reply with quote", () => set(p.t)],
+             ["Copy", () => navigator.clipboard?.writeText(p.t).catch(() => document.execCommand("copy")) ?? document.execCommand("copy")]]);
+  });
+  $("#quote-x").onclick = () => { clear(); $("#input").focus(); };
+  // what gets sent: the quote as "> " lines, then the question
+  function wrap(q) {
+    if (!text) return q;
+    const out = text.split("\n").map(l => "> " + l).join("\n") + "\n\n" + (q.trim() || "Explain this part.");
+    clear(); return out;
+  }
+  return { wrap, clear, get on() { return !!text; } };
+})();
 
 // ---------- deleting a chat: gone at once, with Undo for a few seconds before the server forgets it ----------
 const Trash = (() => {
@@ -1152,6 +1237,7 @@ async function go(url, replace) {
   return route();
 }
 async function route() {
+  Quote.clear();
   if (!courses.length) await loadCourses();
   const p = location.pathname, chat = p.match(/^\/c\/(\w+)/), crs = p.match(/^\/course\/(.+)$/);
   $("#log").scrollTop = 0; $("#inner").classList.remove("wide"); Plan.close();
@@ -1174,7 +1260,10 @@ function addTurn(question) {
   wrap.className = "turn";
   const conf = (question.match(/^\[confidence: (\w+)\]\s*/) || [])[1];
   question = question.replace(/^\[confidence: \w+\]\s*/, "");
-  wrap.innerHTML = `<div class="q">${esc(question)}${conf ? `<div class="cap" style="font-size:10.5px;color:var(--dim);margin-top:2px">${conf === "guess" ? "guessing" : conf}</div>` : ""}</div><details class="trace"><summary>Looking through your files…</summary><div class="thinking" hidden></div><ol></ol></details><div class="answer cursor"></div><div class="extra"></div>`;
+  const quoted = (question.match(/^(?:> ?.*(?:\n|$))+/) || [""])[0];
+  if (quoted) question = question.slice(quoted.length).replace(/^\n+/, "");
+  const bq = quoted ? `<div class="qq">${esc(quoted.trimEnd().split("\n").map(l => l.replace(/^> ?/, "")).join("\n"))}</div>` : "";
+  wrap.innerHTML = `<div class="q">${bq}${esc(question)}${conf ? `<div class="cap" style="font-size:10.5px;color:var(--dim);margin-top:2px">${conf === "guess" ? "guessing" : conf}</div>` : ""}</div><details class="trace"><summary>Looking through your files…</summary><div class="thinking" hidden></div><ol></ol></details><div class="answer cursor"></div><div class="extra"></div>`;
   $("#inner").appendChild(wrap);
   return { el: wrap, text: "", steps: {}, count: 0, start: Date.now(), done: false };
 }
@@ -1614,7 +1703,9 @@ const lantern = { x: -9999, y: -9999 };
 $("#form").onsubmit = e => {
   e.preventDefault();
   if (busy) { if (chatId) fetch(`/api/chats/${chatId}/stop`, { method: "POST" }); return; }
-  const q = $("#input").value; $("#input").value = ""; $("#input").style.height = "auto"; ask(q);
+  const raw = $("#input").value;
+  if (!raw.trim() && !Quote.on) return;
+  const q = Quote.wrap(raw); $("#input").value = ""; $("#input").style.height = "auto"; ask(q);
 };
 $("#input").onkeydown = e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("#form").requestSubmit(); } };
 $("#input").oninput = e => { e.target.style.height = "auto"; e.target.style.height = Math.min(e.target.scrollHeight, 200) + "px"; };
