@@ -318,6 +318,14 @@ def deadline(block, blocks: list, now: float) -> tuple[float, float, str]:
     return preferred, hard, why
 
 
+def study_close(t: float) -> float:
+    """When study hours end on the day of `t` (a block that starts after midnight belongs to the night before)."""
+    day = datetime.datetime.fromtimestamp(t)
+    if day.hour < 5:
+        day -= datetime.timedelta(days=1)
+    return day.replace(hour=STUDY_HOURS[1] % 24, minute=0, second=0, microsecond=0).timestamp()
+
+
 def free_slots(busy: list[tuple[float, float]], start: float, end: float, length: float, load: dict,
                same_course: dict) -> list[tuple[float, float]]:
     """Every start time (on the quarter) where `length` fits in free time, best first."""
@@ -419,7 +427,8 @@ async def reschedule(uid: str, dry: bool = False) -> dict:
     mine_method = block_method(block["title"], block["course"], block["start"])
     mine_family = family[mine_method]
     others_busy = lambda b: [(s0, e0) for s0, e0 in busy if not (abs(s0 - b["start"]) < 60 and abs(e0 - b["end"]) < 60)]
-    room_after = lambda b: not any(s0 - 600 < b["end"] + 1800 and e0 + 600 > b["end"] for s0, e0 in others_busy(b))
+    room_after = lambda b: (b["end"] + 1800 <= study_close(b["start"])
+                             and not any(s0 - 600 < b["end"] + 1800 and e0 + 600 > b["end"] for s0, e0 in others_busy(b)))
 
     def related(limit, strict):
         """A later block of this course the catch-up can join. strict: it covers the same chapter or topic. Otherwise one
@@ -504,8 +513,8 @@ async def combine(block, b, reason, focus, missed_at, events, busy, now, dry) ->
     if not local:
         return None
     others = [(s0, e0) for s0, e0 in busy if not (abs(s0 - b["start"]) < 60 and abs(e0 - b["end"]) < 60)]
-    extra = next((n for n in (60 * 60, 45 * 60, 30 * 60) if not any(s0 - 600 < b["end"] + n and e0 + 600 > b["end"]
-                                                                   for s0, e0 in others)), 0)
+    extra = next((n for n in (60 * 60, 45 * 60, 30 * 60) if b["end"] + n <= study_close(b["start"])  # never past study hours
+                  and not any(s0 - 600 < b["end"] + n and e0 + 600 > b["end"] for s0, e0 in others)), 0)
     note = (f"Joined to your {datetime.datetime.fromtimestamp(b['start']):%a %b %d, %-I:%M %p} {block['course']} block "
             f"({focus_of(b['title'], b['course']).split(':')[0].strip()}), {reason}"
             + (f", which is {int(extra / 60)} min longer now." if extra else "; there was no room to lengthen it."))
