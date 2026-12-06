@@ -10,6 +10,10 @@ are secure, mixed quizzes, confidence ratings, attempt-first hints, and timed mo
 session with a two-minute recall, and can play a YouTube video or playlist of your choice while you focus
 (`"music"` in `config.json`; it pauses for rests, with Off and Mute next to the timer).
 
+Study pages you made elsewhere (review hubs, notes, practice sets) sit under Study pages and on each course page.
+List them as `"pages"` in `config.json`, per course or for all courses: a page saved in the course folder (`"file"`)
+opens inside Phial and works offline, and `"url"` links its online copy.
+
 If you plan study blocks in Apple Calendar, name that calendar in `config.json` (`"calendar"`). Phial shows them
 as a week view (and today's on Home), where you tick each block done or missed and open it to see the full task or
 study it with the tutor. The tutor is told which blocks you're behind on.

@@ -23,7 +23,7 @@ from starlette.responses import FileResponse, JSONResponse, Response, StreamingR
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
-from config import (ABOUT, CALENDAR, COURSES, COURSES_ROOT, DAY_CAP, IGNORE_CALENDARS, MUSIC, NAME, SHORTEST,
+from config import (ABOUT, CALENDAR, COURSES, COURSES_ROOT, DAY_CAP, IGNORE_CALENDARS, MUSIC, NAME, PAGES, SHARED_PAGES, SHORTEST,
                     STARTERS, STUDY_HOURS)
 
 ROOT = pathlib.Path(__file__).resolve().parent
@@ -1293,9 +1293,28 @@ async def courses(_):
         out.append({"code": code, "name": COURSES[code].removeprefix(code).strip(),
                     "exam": exam.isoformat() if exam else None, "files": files, "review": (rv := review(code)), "weak": rv["due"][:5],
                     "final": final.group(1) if final else "", "prof": prof.group(1) if prof else "",
-                    "quizzed": quiz[0], "right": quiz[1], "chats": n_chats, "starters": STARTERS.get(code, [])})
+                    "quizzed": quiz[0], "right": quiz[1], "chats": n_chats, "starters": STARTERS.get(code, []),
+                    "pages": study_pages(code)})
     out.sort(key=lambda c: c["exam"] or "9")
     return JSONResponse(out)
+
+
+def study_pages(code: str | None) -> list[dict]:
+    """A course's study pages (or the all-course ones), each with a local link if its file is in the course folder."""
+    out = []
+    for p in (PAGES.get(code, []) if code else SHARED_PAGES):
+        f, local = p.get("file"), None
+        if f:
+            base = COURSES_ROOT / COURSES[code] if code else COURSES_ROOT
+            path = (base / f).resolve()
+            if _inside(path, [base.resolve()]) and path.is_file():
+                local = f"/files/{code}/{f}" if code else f"/files/_all/{f}"
+        out.append({"title": p.get("title", "Study page"), "kind": p.get("kind", ""), "url": p.get("url", ""), "local": local})
+    return out
+
+
+async def pages(_):
+    return JSONResponse({"shared": study_pages(None), "courses": {c: study_pages(c) for c in COURSES}})
 
 
 async def stats(_):
@@ -1377,10 +1396,11 @@ async def delete_chat(request: Request):
 async def course_file(request: Request):
     """An original course file, for source links (a PDF opens at its page with #page=N)."""
     course = request.path_params["course"]
-    if course not in COURSES:
+    if course not in COURSES and course != "_all":   # _all: a study page in the folder above the courses
         return Response(status_code=404)
     rel = request.path_params["path"]
-    folder = (ROOT / "notes" / course if rel.startswith("_notes/") else COURSES_ROOT / COURSES[course]).resolve()
+    folder = (COURSES_ROOT if course == "_all" else ROOT / "notes" / course if rel.startswith("_notes/")
+              else COURSES_ROOT / COURSES[course]).resolve()
     path = (folder / rel.removeprefix("_notes/")).resolve()
     if not _inside(path, [folder]) or not path.is_file():
         return Response(status_code=404)
@@ -1514,7 +1534,7 @@ async def lifespan(_app):
 
 
 app = Starlette(routes=[
-    Route("/", page), Route("/c/{id}", page), Route("/course/{code}", page), Route("/plan", page),
+    Route("/", page), Route("/c/{id}", page), Route("/course/{code}", page), Route("/plan", page), Route("/pages", page), Route("/pages/{rest:path}", page), Route("/api/pages", pages),
     Route("/api/plan", plan), Route("/api/plan/sync", plan_sync, methods=["POST"]),
     Route("/api/plan/mark", plan_mark, methods=["POST"]), Route("/api/plan/undo", plan_undo, methods=["POST"]),
     Route("/api/plan/propose", plan_propose), Route("/api/plan/move-missed", plan_move_missed, methods=["POST"]), Route("/api/path", path),

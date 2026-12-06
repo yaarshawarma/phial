@@ -15,6 +15,14 @@
       "starters": [
         "Quiz me on the stages of mitosis",
         "Explain the electron transport chain step by step"
+      ],
+      "pages": [
+        {
+          "title": "Cell biology review hub",
+          "kind": "practice \u00b7 notes",
+          "url": "https://example.com/your-online-copy",
+          "file": "Study guides/Review hub/index.html"
+        }
       ]
     },
     "MATH 1010": {
@@ -24,5 +32,12 @@
         "Quiz me on limits"
       ]
     }
-  }
+  },
+  "pages": [
+    {
+      "title": "Finals plan",
+      "kind": "doc",
+      "url": "https://example.com/finals-plan"
+    }
+  ]
 }

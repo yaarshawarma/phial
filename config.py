@@ -10,6 +10,10 @@ ABOUT = CONFIG.get("about", "")                       # e.g. "Fall 2026 finals, 
 COURSES_ROOT = pathlib.Path(CONFIG["folder"]).expanduser()
 COURSES = {code: c["folder"] for code, c in CONFIG["courses"].items()}      # short name -> folder in COURSES_ROOT
 STARTERS = {code: c.get("starters", []) for code, c in CONFIG["courses"].items()}
+# study pages you made elsewhere (e.g. Claude artifacts): {"title", "kind", "url", "file"}; "file" is a page in the
+# course folder to open inside Phial, "url" its online copy. Top-level "pages" are for all courses.
+PAGES = {code: c.get("pages", []) for code, c in CONFIG["courses"].items()}
+SHARED_PAGES = CONFIG.get("pages", [])
 MUSIC = CONFIG.get("music", "")                       # a YouTube video or playlist link to play while you focus
 CALENDAR = CONFIG.get("calendar", "")                 # an Apple Calendar of study blocks to show and check off
 STUDY_HOURS = CONFIG.get("study_hours", [8, 23])     # when a missed block may be moved to (start hour, end hour)

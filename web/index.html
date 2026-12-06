@@ -234,6 +234,20 @@ h3.head::after { content:""; flex:1; height:1px; background:var(--shade); }
 .nx-m { font-size:13.5px; color:var(--dim); font-style:italic; white-space:nowrap; }
 .nextcard .pgo { opacity:1; }
 @media (max-width: 1000px) { .cgrid { grid-template-columns:1fr; } }
+.spages { display:grid; grid-template-columns:repeat(auto-fit, minmax(230px, 1fr)); gap:10px; margin-top:6px; }
+.spage { display:flex; flex-direction:column; gap:6px; padding:14px 16px; border:1px solid var(--shade); border-radius:10px; background:rgba(232,228,216,.02); }
+.spage .nm { font-size:16px; color:var(--ink); line-height:1.3; }
+.spage .kd { font:11px var(--cap); letter-spacing:.16em; text-transform:uppercase; color:var(--dim); }
+.spage .acts { display:flex; gap:8px; flex-wrap:wrap; margin-top:4px; }
+.spage .acts a { font-size:13.5px; color:var(--ash); padding:5px 12px; border:1px solid var(--shade); border-radius:999px; text-decoration:none; }
+.spage .acts a.here { color:var(--ink); border-color:var(--spirit-dim); }
+.spage .acts a:hover { color:var(--ink); border-color:rgba(232,228,216,.3); }
+.pgroup { margin-top:18px; } .pgroup > .gl { font:12px var(--cap); letter-spacing:.18em; text-transform:uppercase; color:var(--ash); margin-bottom:6px; }
+.viewer { display:flex; flex-direction:column; gap:10px; }
+.viewer .vbar { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+.viewer .vbar h1 { font:500 22px var(--serif); margin:0; color:var(--ink); flex:1; }
+.viewer .vbar a { font-size:13.5px; color:var(--ash); text-decoration:none; border:1px solid var(--shade); border-radius:999px; padding:5px 12px; }
+.viewer iframe { width:100%; height:calc(100vh - 150px); min-height:480px; border:1px solid var(--shade); border-radius:10px; background:#fff; }
 .starters { display:flex; flex-wrap:wrap; gap:8px; margin-top:6px; }
 .starters button { font-size:14.5px; color:var(--ash); padding:6px 14px; border:1px solid var(--shade); border-radius:999px; text-align:left; transition:all .2s; }
 .starters button:hover { color:var(--ink); border-color:rgba(232,228,216,.3); background:rgba(232,228,216,.03); }
@@ -565,6 +579,7 @@ main.reading #flies { opacity:.45; } main.reading .dust { opacity:.5; } main.rea
   <nav class="nav">
     <a class="brand" href="/"><svg><use href="#mark"/></svg>Phial</a>
     <a class="row home" href="/" id="nav-home">Home</a>
+    <a class="row home" href="/pages" id="nav-pages">Study pages</a>
     <a class="row home" href="/plan" id="nav-plan" hidden>Study plan <span class="pl-count" id="pl-count" style="color:var(--spirit);letter-spacing:.06em"></span></a>
     <div class="sec"><span class="label">Courses</span></div>
     <div id="courses"></div>
@@ -690,6 +705,7 @@ function drawCourses() {
   }).join("");
   $("#nav-home").classList.toggle("on", view === "home");
   $("#nav-plan").classList.toggle("on", view === "plan");
+  $("#nav-pages").classList.toggle("on", view === "pages");
 }
 
 async function loadChats() {
@@ -820,6 +836,11 @@ function bar() {
     $("#form").hidden = true;
     return;
   }
+  if (view === "pages") {
+    $("#crumbs").innerHTML = `<a href="/">Home</a>${sep}` + (pageTitle ? `<a href="/pages">Study pages</a>${sep}<span class="here">${esc(pageTitle)}</span>` : `<span class="here">Study pages</span>`);
+    $("#bar-acts").innerHTML = ""; $("#form").hidden = true; $("main").classList.remove("reading");
+    return;
+  }
   $("#crumbs").innerHTML = view === "home" ? `<span class="here cap" style="font-size:13px">Home</span>`
     : `<a href="/">Home</a>${sep}` + (view === "course" ? `<span class="here"><span class="code">${course}</span> · ${esc(c?.name || "")}</span>`
        : `<a href="${courseUrl(course)}" class="code">${course}</a>${sep}<span class="here">${esc(chatTitle || "New chat")}</span>`);
@@ -906,12 +927,40 @@ function showCourse(code) {
     <h3 class="head">Ways to study</h3><div class="modes">${MODES.map((m, i) => `<button class="mode ${rec.includes(m.name) ? "rec" : ""}" data-i="${i}" title="${esc(m.why)}">
       <span class="mi">${m.icon}</span><span class="nm">${m.name}</span><span class="why">${m.short}</span>
       ${i === 0 && due ? `<span class="badge">${due}</span>` : ""}${rec.includes(m.name) ? `<span class="suits">suits now</span>` : ""}</button>`).join("")}</div>
-    <h3 class="head">Or ask about</h3><div class="starters">${list.map(s => `<button>${esc(s)}</button>`).join("")}</div>`;
+    <h3 class="head">Or ask about</h3><div class="starters">${list.map(s => `<button>${esc(s)}</button>`).join("")}</div>
+    ${c.pages?.length ? `<h3 class="head">Study pages</h3>${pageCards(c.pages, c.code)}` : ""}`;
   document.querySelectorAll(".mode").forEach(b => b.onclick = () => runMode(MODES[b.dataset.i]));
   Path.courseNext(code);
   document.querySelectorAll(".starters button").forEach(b => b.onclick = () => ask(b.textContent));
   bar(); drawCourses(); loadChats(); Timer.refresh();
   $("#input").focus();
+}
+
+// ---------- study pages: hubs and notes made elsewhere, opened inside Phial or online ----------
+let pageTitle = "";
+function pageCards(list, code) {
+  return `<div class="spages">${list.map((p, i) => `<div class="spage"><span class="kd">${esc(p.kind || "study page")}</span><span class="nm">${esc(p.title)}</span>
+    <div class="acts">${p.local ? `<a class="here" href="/pages/${encodeURIComponent(code || "all")}/${i}">Open here</a>` : ""}${p.url ? `<a href="${esc(p.url)}" target="_blank">Online ↗</a>` : ""}</div></div>`).join("")}</div>`;
+}
+async function showPages(p) {
+  view = "pages"; course = null; chatId = null; chatTitle = ""; pageTitle = ""; showConf(false);
+  const all = await (await fetch("/api/pages")).json();
+  const m = p.match(/^\/pages\/([^/]+)\/(\d+)$/);
+  if (m) {
+    const code = decodeURIComponent(m[1]), list = code === "all" ? all.shared : all.courses[code] || [], pg = list[+m[2]];
+    if (!pg || !pg.local) return go("/pages", true);
+    pageTitle = pg.title;
+    $("#inner").classList.add("wide");
+    $("#inner").innerHTML = `<div class="viewer"><div class="vbar"><a href="${code === "all" ? "/pages" : courseUrl(code)}">❮ ${esc(code === "all" ? "Study pages" : code)}</a>
+      <h1>${esc(pg.title)}</h1>${pg.url ? `<a href="${esc(pg.url)}" target="_blank">Online ↗</a>` : ""}</div>
+      <iframe src="${esc(pg.local)}" title="${esc(pg.title)}"></iframe></div>`;
+  } else {
+    const groups = [["All courses", "all", all.shared], ...courses.map(c => [`${c.code} · ${c.name}`, c.code, all.courses[c.code] || []])].filter(g => g[2].length);
+    $("#inner").innerHTML = `<div class="ctitle"><svg class="flour center" width="240" height="24"><use href="#fl"/></svg><h1>Study pages</h1>
+      <div class="when">Every hub and set of notes, by course. Open here works offline; Online opens the claude.ai copy.</div></div>
+      ${groups.map(g => `<div class="pgroup"><div class="gl">${esc(g[0])}</div>${pageCards(g[2], g[1])}</div>`).join("") || `<div class="none">No study pages yet: add "pages" to config.json.</div>`}`;
+  }
+  bar(); drawCourses(); Timer.refresh();
 }
 
 function courseHead(c, compact) {
@@ -1466,6 +1515,7 @@ async function route() {
   if (chat) return showChat(chat[1]);
   if (crs) return showCourse(decodeURIComponent(crs[1]));
   if (p === "/plan") return Plan.show();
+  if (p === "/pages" || p.startsWith("/pages/")) return showPages(p);
   return showHome();
 }
 document.addEventListener("click", e => {

@@ -137,8 +137,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
 
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
                  decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        // a click inside a study page's frame (its own tabs and anchors) stays in that frame
+        let mainFrame = action.targetFrame?.isMainFrame ?? true
         if let url = action.request.url, action.navigationType == .linkActivated,
-           url.host != "127.0.0.1" && url.host != "localhost" || url.path.hasPrefix("/files/") {
+           url.host != "127.0.0.1" && url.host != "localhost" || (mainFrame && url.path.hasPrefix("/files/")) {
             NSWorkspace.shared.open(url)
             decisionHandler(.cancel)
             return
