@@ -151,7 +151,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     func loadingPage(_ message: String) -> String {
         """
         <html><body style="font:15px -apple-system;display:flex;height:100vh;margin:0;align-items:center;
-        justify-content:center;color:#8f969c;background:#07090d;font:14px Georgia,serif;letter-spacing:.12em"><div>\(message)</div></body></html>
+        justify-content:center;color:#626a73;background:#f4f0e6;font:14px Georgia,serif;letter-spacing:.12em"><div>\(message)</div></body></html>
         """
     }
 

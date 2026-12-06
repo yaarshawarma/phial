@@ -27,6 +27,23 @@ An original look, inspired by the hand-inked, melancholy-underground mood of 2D 
 - **Spacing:** 8px grid; generous margins; the reading column is 720px max.
 - **Depth:** no drop shadows. Depth comes from darkness, mist and glow on Spirit elements only.
 
+### "Lantern Day" (light, the default)
+The same engraving on warm paper. `html[data-theme="light"]` swaps the tokens; the sidebar's Dark mode / Light mode row
+switches and remembers it (`localStorage "phial.theme"`). Mist, fireflies and dust are off on paper; the grain stays faint.
+
+| Role | Value |
+|---|---|
+| Abyss (page) | `#f4f0e6` |
+| Deep (panels, sidebar) | `#ebe5d7` |
+| Ink | `#1f252d` |
+| Ash / Dim | `#4a525c` / `#626a73` |
+| Spirit | `#1d6a85` (deep sea blue) |
+| Ember | `#9a5410` |
+| Blight | `#a3392e` |
+
+Course hues get deeper versions on paper (`HUES_LIGHT`), in the same order. Colours come from variables
+(`--ink-rgb`, `--spirit-rgb`, `--ember-rgb`, `--panel`, `--blkbase` …), never hard-coded, so both themes stay in step.
+
 ## Components
 - **Course list (sidebar):** a centered menu. Course code in Cinzel, days-to-exam in Spirit (Ember when ≤ 3 days), selected course flanked by `❯ … ❮`-style ink pointers (our own SVG). Weak topics in Ember italics beneath.
 - **Panel titles:** Cinzel caps between two scroll flourishes (`design/ornaments.svg`).
