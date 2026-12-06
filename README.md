@@ -29,6 +29,14 @@ done later undoes it. `study_hours`, `max_study_hours_per_day` and `shortest_cat
 with no room left gets short sessions on up to three days) in `config.json` set the limits. Calendar stays where you plan; Phial
 re-reads it every ten minutes or when you press Sync (the first time, macOS asks to let Phial read Calendar).
 
+**Day went off-plan?** Press **Rework plan** on the study plan and say what happened in your own words ("today I only did
+Ch 7, 8 and 11"). The tutor corrects your ticks and re-plans every study block from now to your last final around your
+free time, each final's weight and the research (spacing, mixing courses, mocks near the end, nothing new the day before),
+without losing material: what doesn't get its own block is merged into one that says so. Phial checks the plan against
+your calendar, shows it before and after, and writes it only when you press Apply; one Undo puts the old plan back.
+For small changes, drag a block in the week view to move it, drag its bottom edge to resize it, double-click empty
+time to add one, or delete it from its panel; each change goes straight to Calendar with Undo.
+
 ## Set up
 You need macOS, [uv](https://docs.astral.sh/uv/) and a signed-in [Claude Code](https://claude.com/claude-code)
 (Phial uses its login).

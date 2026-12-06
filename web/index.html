@@ -507,6 +507,44 @@ main.reading #flies { opacity:.45; } main.reading .dust { opacity:.5; } main.rea
 #toast .act { font-size:11px; padding:0; }
 #toast.warn { border-left-color:var(--ember); } #toast.warn b { color:var(--ember); }
 
+#blk.wide { width:min(560px, 94vw); }
+#blk .edit-row { margin-top:14px; display:flex; gap:12px; align-items:baseline; font-size:13.5px; color:var(--dim); font-style:italic; }
+#blk .edit-row .act { font-size:11px; padding:0; } #blk .act.danger:hover { color:var(--blight); }
+.blk .grip-y { position:absolute; left:0; right:0; bottom:0; height:10px; cursor:ns-resize; }
+.blk:hover .grip-y::after { content:""; position:absolute; left:calc(50% - 9px); bottom:3px; width:18px; height:2px; border-radius:1px; background:rgba(232,228,216,.35); }
+.blk[data-uid] { cursor:grab; touch-action:none; }
+.blk.dragging { cursor:grabbing; z-index:8; filter:brightness(1.3); box-shadow:0 8px 24px rgba(0,0,0,.5); transition:none; }
+.addf { display:flex; flex-direction:column; gap:12px; margin-top:10px; }
+.addf label { display:flex; flex-direction:column; gap:4px; font:11px var(--cap); letter-spacing:.14em; text-transform:uppercase; color:var(--dim); }
+.addf input, .addf select, .addf textarea, #rw-text { font:16px var(--serif); color:var(--ink); background:rgba(232,228,216,.04); border:1px solid var(--shade);
+  border-radius:8px; padding:7px 10px; text-transform:none; letter-spacing:0; outline:none; color-scheme:dark; }
+.addf input:focus, .addf select:focus, .addf textarea:focus, #rw-text:focus { border-color:var(--spirit-dim); }
+.addf .two { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+.addf .go { align-self:flex-start; margin-top:4px; }
+#rw-text { width:100%; box-sizing:border-box; resize:vertical; margin:6px 0 14px; line-height:1.5; }
+.rw-lead { color:var(--ash); font-size:15.5px; line-height:1.55; margin:12px 0 6px; }
+.rw-wait { display:flex; gap:14px; align-items:flex-start; margin:22px 0 14px; }
+.rw-wait b { font:11.5px var(--cap); letter-spacing:.14em; text-transform:uppercase; color:var(--spirit); font-weight:400; }
+.rw-wait p { margin:6px 0 0; color:var(--ash); font-size:15px; line-height:1.5; }
+.rw-spin { flex:none; width:16px; height:16px; margin-top:1px; border-radius:50%; border:1.5px solid var(--spirit-dim); border-top-color:var(--spirit); animation:rwspin 1s linear infinite; }
+@keyframes rwspin { to { transform:rotate(360deg); } }
+.rw-said { color:var(--dim); font-style:italic; font-size:14.5px; border-left:2px solid var(--shade); padding-left:10px; }
+.rw-sum { font-size:16px; line-height:1.55; color:var(--ink); margin:12px 0; }
+.rw-stats { display:flex; flex-wrap:wrap; gap:6px 16px; font-size:13.5px; color:var(--dim); margin-bottom:6px; }
+.rw-stats b { color:var(--ink); font-weight:600; margin-right:3px; }
+.rw-sec { font:11px var(--cap); letter-spacing:.16em; text-transform:uppercase; color:var(--dim); margin:18px 0 6px; }
+.rw-tick { font-size:14.5px; color:var(--ash); padding:2px 0; } .rw-tick i { color:var(--ember); margin-left:6px; }
+.rw-warn { margin-top:12px; padding:8px 10px; border-left:2px solid var(--ember); background:rgba(217,160,102,.08); color:var(--ash); font-size:13.5px; }
+.rw-day { font-size:12.5px; color:var(--dim); margin:10px 0 3px; }
+.rw-b { display:grid; grid-template-columns:96px 38px 1fr auto; gap:8px; align-items:baseline; padding:4px 8px; margin:2px 0; font-size:14px;
+        border-left:3px solid var(--hue); background:color-mix(in srgb, var(--hue) 6%, transparent); border-radius:0 6px 6px 0; }
+.rw-b .rt { color:var(--ash); font-size:12.5px; white-space:nowrap; } .rw-b .rc { color:var(--hue); font-size:12.5px; }
+.rw-b .rn { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--ink); }
+.rw-b .rn em { font-style:italic; color:var(--dim); }
+.rw-b .rk { font-size:11.5px; font-style:italic; color:var(--spirit); white-space:nowrap; }
+.rw-b.new .rk { color:var(--ember); } .rw-b.same { opacity:.6; }
+.rw-b.dropped { opacity:.55; } .rw-b.dropped .rn { text-decoration:line-through; color:var(--ash); }
+.rw-acts { display:flex; gap:18px; align-items:baseline; margin:22px 0 8px; position:sticky; bottom:-24px; padding:12px 0 18px; background:linear-gradient(transparent, var(--abyss) 30%); }
 #blk .moved { margin-top:12px; font-size:14.5px; color:var(--spirit); }
 @media (prefers-reduced-motion: reduce) { .dust { display:none; } * { animation:none !important; } }
 @media (max-width: 900px) { body { grid-template-columns:240px 1fr; } #log, form, .bar { padding-left:22px; padding-right:22px; } .course .nm { display:none; } }
@@ -776,8 +814,9 @@ function bar() {
   const c = courses.find(x => x.code === course), sep = `<span class="sep">◆</span>`;
   if (view === "plan") {
     $("#crumbs").innerHTML = `<a href="/">Home</a>${sep}<span class="here">Study plan</span>`;
-    $("#bar-acts").innerHTML = `<button class="act" id="pl-prev">❮ Last week</button><button class="act" id="pl-today">This week</button><button class="act" id="pl-next">Next week ❯</button><button class="act" id="bar-sync" title="Read the calendar again">Sync calendar</button>`;
+    $("#bar-acts").innerHTML = `<button class="act" id="pl-prev">❮ Last week</button><button class="act" id="pl-today">This week</button><button class="act" id="pl-next">Next week ❯</button><button class="act" id="pl-rework" title="Tell Phial what changed and it re-plans everything from now to your finals">Rework plan</button><button class="act" id="bar-sync" title="Read the calendar again">Sync calendar</button>`;
     $("#bar-sync").onclick = () => Plan.sync();
+    $("#pl-rework").onclick = () => Plan.rework();
     $("#form").hidden = true;
     return;
   }
@@ -920,6 +959,16 @@ function showMove(uid, move, after) {
     t.classList.remove("on"); after?.();
   });
 }
+function say(title, text, undo, warn) {
+  const t = $("#toast");
+  t.className = "on" + (warn ? " warn" : "");
+  t.innerHTML = `<span><b>${esc(title)}</b>${esc(text || "")}</span>${undo ? `<button class="act" id="toast-undo">Undo</button>` : ""}<button class="act" id="toast-x">✕</button>`;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("on"), undo ? 12000 : 7000);
+  $("#toast-x").onclick = () => t.classList.remove("on");
+  $("#toast-undo")?.addEventListener("click", async () => { t.classList.remove("on"); await undo(); });
+}
+const postJSON = async (url, body) => { const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
+                                        return { ok: r.ok, ...(await r.json().catch(() => ({}))) }; };
 async function markBlock(uid, status) {   // every Done/Missed on a calendar block goes through here
   const r = await (await fetch("/api/plan/mark", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ uid, status }) })).json();
   return r;
@@ -1077,7 +1126,7 @@ const Path = (() => {
 // A past block you haven't ticked shows dashed: tick it done or missed, so the tutor knows what you're behind on.
 const Plan = (() => {
   const H = 66;                                  // pixels per hour: room for a short block's title
-  let weekStart = monday(new Date()), blocks = [], open = null, enabled = false;
+  let weekStart = monday(new Date()), blocks = [], open = null, enabled = false, grid0 = null, dragged = false;
 
   function monday(d) { const x = new Date(d); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - (x.getDay() + 6) % 7); return x; }
   const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
@@ -1087,8 +1136,13 @@ const Plan = (() => {
   const task = b => b.title.replace(/^STUDY\s*·\s*/i, "").replace(b.course ? new RegExp("^" + b.course + "\\s*·\\s*") : /^$/, "");
   const state = b => b.status || (b.end * 1000 < Date.now() ? "behind" : "");
   // "LEARN Topic 5 CAPM: CML derivation…" -> "Topic 5 CAPM"; the course colour and the panel say the rest
-  const short = b => { const h = (task(b).split(":")[0] || task(b)).replace(/\[\+[^\]]*\]/g, "").trim();
-                       return h.replace(/^(?:(?:LEARN|PRACTISE|PRACTICE|REVIEW|REDO|MARK|CATCH-UP)\b\s*\+?\s*)+/, "").trim() || h; };
+  // a heading that is only the kind of work ("LEARN: Topic 3 …", "MARK + REDO: Practice Final …") gives way to the topic after it
+  const KINDS = /^(?:(?:LEARN|PRACTISE|PRACTICE|REVIEW|REDO|MARK|CATCH-UP|CASE|ORIENT|LIGHT)\b\s*\+?\s*)+/;
+  const short = b => { const full = task(b).replace(/\[\+[^\]]*\]/g, "").trim(), i = full.indexOf(":");
+                       const h = (i > 0 ? full.slice(0, i) : full).trim(), rest = i > 0 ? full.slice(i + 1).trim() : "";
+                       const topic = h.replace(KINDS, "").trim();
+                       return (topic || rest.replace(/\s*\((?:missed|was)[^)]*\)/gi, "").split(/\s+(?:→|->)\s+/)[0].trim() || h); };
+  const kind = b => { const h = task(b).split(":")[0].trim(); return KINDS.test(h + " ") && !h.replace(KINDS, "").trim() ? h : ""; };
   const hrs = sec => { const h = sec / 3600; return (Math.round(h * 2) / 2).toString().replace(/\.0$/, "") + " h"; };
 
   async function fetchRange(from, to) {
@@ -1126,6 +1180,7 @@ const Plan = (() => {
       .filter(e => e.at >= weekStart && e.at < addDays(weekStart, 7));
     const starts = blocks.map(b => new Date(b.start * 1000).getHours()).concat(exams.map(e => e.at.getHours()));
     const top = Math.min(8, ...starts), hours = [...Array(24 - top)].map((_, i) => top + i);
+    grid0 = { top, days };
     const past = blocks.filter(b => b.end * 1000 < Date.now());
     const done = blocks.filter(b => b.status === "done").length, missed = blocks.filter(b => b.status === "missed").length;
     const behind = past.filter(b => !b.status).length;
@@ -1173,7 +1228,7 @@ const Plan = (() => {
       if (sameDay(d, now)) col += `<div class="pl-now" style="top:${y(+now)}px"></div>`;
       return `<div class="pl-day ${sameDay(d, now) ? "today" : ""}" style="height:${hours.length * H}px">${col}</div>`;
     }).join("") + `</div>`;
-    html += `<div class="pl-key"><span>✓ done</span><span>✕ missed</span><span>⟲ catch-up</span><span><i class="behind"></i>past, not ticked</span><span class="tip">Click a block for its task · swipe sideways or press ← → for other weeks</span></div>`;
+    html += `<div class="pl-key"><span>✓ done</span><span>✕ missed</span><span>⟲ catch-up</span><span><i class="behind"></i>past, not ticked</span><span class="tip">Click a block for its task · drag it to move, drag its bottom edge to resize · double-click empty time to add one · swipe or ← → for other weeks</span></div>`;
     $("#inner").innerHTML = html;
     $("#pl-move")?.addEventListener("click", async () => {
       $("#pl-move").textContent = "Finding free time…";
@@ -1200,7 +1255,17 @@ const Plan = (() => {
       swipe += e.deltaX;
       if (Math.abs(swipe) > 320) { step(swipe > 0 ? 1 : -1); spent = true; }
     }, { passive: false });
-    document.querySelectorAll(".blk[data-uid]").forEach(el => el.onclick = () => detail(el.dataset.uid));
+    document.querySelectorAll(".blk[data-uid]").forEach(el => {
+      el.onclick = () => { if (dragged) { dragged = false; return; } detail(el.dataset.uid); };
+      el.onpointerdown = e => grab(e, el);
+      el.insertAdjacentHTML("beforeend", `<i class="grip-y"></i>`);
+    });
+    document.querySelectorAll(".pl-day").forEach((col, i) => col.ondblclick = e => {
+      if (e.target !== col) return;
+      const y = e.clientY - col.getBoundingClientRect().top, mins = Math.round((grid0.top * 60 + y / H * 60) / 15) * 15;
+      const at = new Date(grid0.days[i]); at.setMinutes(mins);
+      adder(at);
+    });
   }
 
   function detail(uid) {
@@ -1218,14 +1283,152 @@ const Plan = (() => {
       <div class="ticks"><button class="act done ${b.status === "done" ? "on" : ""}" data-s="done">✓ Done</button><button class="act missed ${b.status === "missed" ? "on" : ""}" data-s="missed">Missed</button></div>
       ${b.move ? `<div class="moved">⟲ ${esc(b.move)} <button class="act" id="blk-undo" style="font-size:10.5px;padding:0;margin-left:8px">Undo</button></div>` : ""}
       <div class="method"><b>Method · ${esc(b.label)}</b><p>${esc(b.why)}</p></div>
+      <div class="edit-row"><button class="act danger" id="blk-del">Delete block</button><span>or drag it in the week to move it</span></div>
       ${c ? `<button class="act go study" id="blk-study">${b.chats.length ? "Start another chat for this step" : "Start this step"}</button>` : ""}
       ${b.chats.length ? `<div class="linked"><div class="label" style="margin-top:8px">Chats for this step</div>${b.chats.map(x => `<a href="/c/${x.id}">${esc(x.title)}</a>`).join("")}</div>` : ""}`;
     $("#blk").classList.add("open");
     $("#blk-x").onclick = close;
     $("#blk-undo")?.addEventListener("click", async () => { await fetch("/api/plan/undo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ uid }) }); b.move = null; await load(); detail(uid); });
     $("#blk").querySelectorAll(".ticks .act").forEach(x => x.onclick = () => mark(uid, x.dataset.s));
+    $("#blk-del").onclick = async () => {
+      const r = await postJSON("/api/plan/edit", { uid, delete: true, was: { title: b.title, start: b.start } });
+      if (!r.ok) return say("Couldn't delete it", r.error, null, true);
+      close(); await load();
+      say("Block deleted", `${short(b)}, ${fmtDate(b.start * 1000, { weekday:"short" })} ${hm(b.start)}`, async () => {
+        await postJSON("/api/plan/add", { title: r.prev.title, notes: r.prev.notes, start: r.prev.start, end: r.prev.end }); await load(); });
+    };
     $("#blk-study")?.addEventListener("click", () => { close(); Path.start({ ...b, key: b.uid, kind: "block", task: b.title }, true); });
   }
+  // ---- editing by hand: drag a block to move it (15-minute steps, across days too), drag its bottom edge to resize ----
+  function grab(e, el) {
+    if (e.button !== 0) return;
+    const b = blocks.find(x => x.uid === el.dataset.uid); if (!b) return;
+    const resize = e.target.classList.contains("grip-y");
+    const col = el.parentElement, cols = [...document.querySelectorAll(".pl-day")], ci = cols.indexOf(col);
+    const w = col.getBoundingClientRect().width, x0 = e.clientX, y0 = e.clientY, top0 = el.offsetTop, h0 = el.offsetHeight;
+    let moved = false, dm = 0, dd = 0;
+    const step15 = H / 4;
+    el.setPointerCapture(e.pointerId);
+    el.onpointermove = ev => {
+      if (!moved && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 5) return;
+      moved = true; el.classList.add("dragging");
+      dm = Math.round((ev.clientY - y0) / step15) * 15;
+      if (resize) { el.style.height = Math.max(step15 * 2 - 2, h0 + dm / 60 * H) + "px"; }
+      else {
+        dd = Math.max(-ci, Math.min(cols.length - 1 - ci, Math.round((ev.clientX - x0) / w)));
+        el.style.top = top0 + dm / 60 * H + "px"; el.style.transform = `translateX(${dd * (w + 0)}px)`;
+      }
+      const s = b.start + (resize ? 0 : dd * 86400 + dm * 60), en = resize ? Math.max(b.start + 1800, b.end + dm * 60) : b.end + dd * 86400 + dm * 60;
+      el.querySelector(".c span").textContent = `${hm(s)}–${hm(en)}`;
+    };
+    el.onpointerup = async () => {
+      el.onpointermove = el.onpointerup = null;
+      if (!moved) return;
+      dragged = true; setTimeout(() => dragged = false, 0);
+      const start = b.start + (resize ? 0 : dd * 86400 + dm * 60), end = resize ? Math.max(b.start + 1800, b.end + dm * 60) : b.end + dd * 86400 + dm * 60;
+      if (start === b.start && end === b.end) return draw();
+      const prev = { start: b.start, end: b.end };
+      Object.assign(b, { start, end }); draw();
+      const r = await postJSON("/api/plan/edit", { uid: b.uid, start, end, was: { title: b.title, start: prev.start } });
+      if (!r.ok) { Object.assign(b, prev); draw(); return say("Couldn't change it", r.error, null, true); }
+      say(resize ? "Block resized" : "Block moved", `${short(b)}: ${fmtDate(start * 1000, { weekday:"short", month:"short", day:"numeric" })}, ${hm(start)}–${hm(end)}`, async () => {
+        await postJSON("/api/plan/edit", { uid: b.uid, ...prev, was: { title: b.title, start } }); await load(); });
+    };
+  }
+  function adder(at) {
+    open = "new"; close(); open = "new";
+    const opts = courses.map(c => `<option value="${esc(c.code)}">${esc(c.code)}</option>`).join("");
+    $("#blk").innerHTML = `<button class="act close" id="blk-x">Close ✕</button><h2>New study block</h2>
+      <div class="when">${fmtDate(+at, { weekday:"long", month:"long", day:"numeric" })}</div>
+      <form id="add-form" class="addf">
+        <label>Course<select name="course">${opts}</select></label>
+        <label>What<input name="task" placeholder="e.g. PRACTISE: Ch 8 exercises 5-7" required></label>
+        <div class="two"><label>Starts<input name="time" type="time" step="900" value="${String(at.getHours()).padStart(2, "0")}:${String(at.getMinutes()).padStart(2, "0")}"></label>
+        <label>Length<select name="len">${[30, 45, 60, 90, 120, 150, 180].map(m => `<option value="${m}" ${m === 60 ? "selected" : ""}>${m < 60 ? m + " min" : m / 60 + " h"}</option>`).join("")}</select></label></div>
+        <label>Notes<textarea name="notes" rows="3" placeholder="Optional: files, questions, what done looks like"></textarea></label>
+        <button class="act go">Add to Calendar</button>
+      </form>`;
+    $("#blk").classList.add("open");
+    $("#blk-x").onclick = close;
+    $("#add-form").task.focus();
+    $("#add-form").onsubmit = async e => {
+      e.preventDefault();
+      const f = e.target, [h, m] = f.time.value.split(":").map(Number), s = new Date(at); s.setHours(h, m, 0, 0);
+      const start = +s / 1000, end = start + f.len.value * 60;
+      const r = await postJSON("/api/plan/add", { course: f.course.value, task: f.task.value, notes: f.notes.value, start, end });
+      if (!r.ok) return say("Couldn't add it", r.error, null, true);
+      close(); await load();
+      say("Block added", `${f.course.value} · ${f.task.value}`, async () => { await postJSON("/api/plan/edit", { uid: r.uid, delete: true, was: { title: r.title, start } }); await load(); });
+    };
+  }
+
+  // ---- rework: say what changed; the tutor re-plans from now to the last final; you see it before anything is written ----
+  const RW = "phial.rework";
+  async function rework() {
+    open = "rework";
+    document.querySelectorAll(".blk.sel").forEach(x => x.classList.remove("sel"));
+    $("#blk").classList.add("open", "wide");
+    const id = localStorage.getItem(RW);
+    if (id) { const j = await (await fetch(`/api/plan/rework/${id}`)).json().catch(() => null);
+              if (j && ["working", "ready"].includes(j.status)) return showJob(id, j); }
+    ask();
+  }
+  function ask(text = "") {
+    $("#blk").innerHTML = `<button class="act close" id="blk-x">Close ✕</button><h2>Rework the plan</h2>
+      <p class="rw-lead">Tell Phial what actually happened and anything that's changed. It re-plans every study block from now to your last final around your free time, and shows you the new plan before anything changes in Calendar.</p>
+      <textarea id="rw-text" rows="6" placeholder="e.g. Today I only did ECON 4400 Ch 7, 8 and 11, nothing else. I'm working Tuesday 9–5. I'd rather do mocks in the mornings.">${esc(text)}</textarea>
+      <button class="act go" id="rw-go">Propose a new plan</button>`;
+    $("#blk-x").onclick = close;
+    $("#rw-text").focus();
+    $("#rw-go").onclick = async () => {
+      const text = $("#rw-text").value.trim(); if (!text) return $("#rw-text").focus();
+      const r = await postJSON("/api/plan/rework", { text });
+      if (!r.id) return say("Couldn't start", r.error, null, true);
+      localStorage.setItem(RW, r.id); showJob(r.id, { status: "working", stage: "Starting", text });
+    };
+  }
+  async function showJob(id, j) {
+    if (open !== "rework") return;
+    if (j.status === "working") {
+      $("#blk").innerHTML = `<button class="act close" id="blk-x">Close ✕</button><h2>Rework the plan</h2>
+        <div class="rw-wait"><span class="rw-spin"></span><div><b>${esc(j.stage || "Working")}…</b><p>Reading your finals, what's done and what's missed, and every calendar's busy time. You can close this; the proposal will be here when you come back.</p></div></div>
+        <div class="rw-said">“${esc(j.text || "")}”</div>`;
+      $("#blk-x").onclick = close;
+      setTimeout(async () => { const n = await (await fetch(`/api/plan/rework/${id}`)).json().catch(() => ({ status: "error", error: "Phial stopped answering." })); showJob(id, n); }, 2500);
+      return;
+    }
+    if (j.status !== "ready") { localStorage.removeItem(RW); ask(j.text); return say("Couldn't make a plan", j.error, null, true); }
+    const n = k => j.blocks.filter(b => b.kind === k).length;
+    const day = t => fmtDate(t * 1000, { weekday:"short", month:"short", day:"numeric" });
+    let last = "", rows = "";
+    j.blocks.forEach(b => {
+      const d = day(b.s); if (d !== last) { rows += `<div class="rw-day">${d}</div>`; last = d; }
+      const was = b.was && b.kind === "changed" && (Math.abs(b.was.start - b.s) > 60 || Math.abs(b.was.end - b.e) > 60)
+        ? `from ${day(b.was.start)} ${hm(b.was.start)}` : b.kind === "changed" ? "updated" : "";
+      rows += `<div class="rw-b ${b.kind}" style="--hue:${hue(b.course)}" title="${esc(b.title + (b.notes ? "\n\n" + b.notes : ""))}"><span class="rt">${hm(b.s)}–${hm(b.e)}</span><span class="rc">${esc(b.course.split(" ")[1] || b.course)}</span><span class="rn">${kind(b) ? `<em>${esc(kind(b).toLowerCase())}</em> ` : ""}${esc(short({ title: b.title, course: b.course }))}</span><span class="rk">${b.kind === "new" ? "new" : was}</span></div>`;
+    });
+    $("#blk").innerHTML = `<button class="act close" id="blk-x">Close ✕</button><h2>Your reworked plan</h2>
+      <p class="rw-sum">${esc(j.summary)}</p>
+      <div class="rw-stats"><span><b>${n("new")}</b> new</span><span><b>${n("changed")}</b> moved or changed</span><span><b>${n("same")}</b> unchanged</span><span><b>${j.dropped.length}</b> removed</span></div>
+      ${j.ticks.length ? `<div class="rw-sec">Ticks corrected</div>${j.ticks.map(t => `<div class="rw-tick">${esc(short({ title: t.title, course: block_course(t.title) }))} <i>${t.was || "not ticked"} → ${t.status || "not ticked"}</i></div>`).join("")}` : ""}
+      ${j.problems.length ? `<div class="rw-warn">Still breaks ${j.problems.length} rule${j.problems.length > 1 ? "s" : ""}: ${j.problems.slice(0, 4).map(esc).join("; ")}</div>` : ""}
+      <div class="rw-sec">From now to your last final</div><div class="rw-list">${rows}</div>
+      ${j.dropped.length ? `<div class="rw-sec">Removed</div>${j.dropped.map(b => `<div class="rw-b dropped" style="--hue:${hue(b.course)}"><span class="rt">${day(b.start)} ${hm(b.start)}</span><span class="rc">${esc(b.course.split(" ")[1] || b.course)}</span><span class="rn">${esc(short(b))}</span></div>`).join("")}` : ""}
+      <div class="rw-acts"><button class="act go" id="rw-apply">Apply to Calendar</button><button class="act" id="rw-again">Change what I said</button><button class="act" id="rw-drop">Discard</button></div>`;
+    $("#blk-x").onclick = close;
+    $("#rw-drop").onclick = () => { localStorage.removeItem(RW); close(); };
+    $("#rw-again").onclick = () => { localStorage.removeItem(RW); ask(j.text); };
+    $("#rw-apply").onclick = async () => {
+      $("#rw-apply").textContent = "Writing to Calendar…"; $("#rw-apply").disabled = true;
+      const r = await postJSON(`/api/plan/rework/${id}/apply`);
+      if (!r.ok) { $("#rw-apply").textContent = "Apply to Calendar"; $("#rw-apply").disabled = false; return say("Couldn't apply it", r.error, null, true); }
+      localStorage.removeItem(RW); close(); setTimeout(load, 1500);
+      say("Plan reworked", r.failed?.length ? `Done, except: ${r.failed.join("; ")}` : "Calendar now has the new plan.", async () => {
+        say("Undoing…", "Putting your old plan back"); await postJSON(`/api/plan/rework/${r.id}/undo`); await load(); say("Old plan restored", ""); });
+    };
+  }
+  const block_course = t => (courses.find(c => t.includes(c.code)) || {}).code || "";
+
   function step(n) {
     const top = $("#log").scrollTop;
     $("#inner").classList.add(n > 0 ? "slide-l" : "slide-r");
@@ -1236,7 +1439,7 @@ const Plan = (() => {
     if (view !== "plan" || open || /input|textarea/i.test(document.activeElement?.tagName)) return;
     if (e.key === "ArrowRight") step(1); if (e.key === "ArrowLeft") step(-1);
   });
-  function close() { open = null; $("#blk").classList.remove("open"); document.querySelectorAll(".blk.sel").forEach(x => x.classList.remove("sel")); }
+  function close() { open = null; $("#blk").classList.remove("open", "wide"); document.querySelectorAll(".blk.sel").forEach(x => x.classList.remove("sel")); }
   document.addEventListener("keydown", e => { if (e.key === "Escape" && open) close(); });
 
   async function sync() {
@@ -1246,7 +1449,7 @@ const Plan = (() => {
     if (!r.ok) alert(r.error);
     if (view === "plan") load();
   }
-  return { show, close, sync };
+  return { show, close, sync, rework };
 })();
 
 // ---------- routing: / home, /course/<code>, /c/<chat> ----------

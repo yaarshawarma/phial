@@ -56,6 +56,8 @@ def db() -> sqlite3.Connection:
         create table if not exists moves (id integer primary key, from_uid text, kind text, to_uid text,
                                           to_local text, prev text, note text, at real, undone real);
         create table if not exists ticks (key text primary key, status text, marked real);
+        create table if not exists reworks (id integer primary key, text text, summary text, undo text, at real,
+                                            undone real);
         create table if not exists pomodoros (id integer primary key, chat_id text, course text, kind text,
                                               minutes real, started real, ended real);
     """)
@@ -572,7 +574,8 @@ async def undo_move(uid: str) -> dict:
     for move in moves:
         if move["kind"] == "combined":
             prev = json.loads(move["prev"])
-            await calendar_helper("update", body={"local": move["to_local"], **prev})
+            with contextlib.suppress(RuntimeError):  # the joined block may have been moved or deleted since
+                await calendar_helper("update", body={"local": move["to_local"], **prev})
             conn.execute("update blocks set title = ?, notes = ?, end = ? where uid = ?",
                          (prev["title"], prev["notes"], prev["end"], move["to_uid"]))
         else:
@@ -584,6 +587,394 @@ async def undo_move(uid: str) -> dict:
         conn.execute("update moves set undone = ? where id = ?", (time.time(), move["id"]))
     conn.commit()
     return {"ok": bool(moves)}
+
+
+# ---------- reworking the plan: say what changed, Phial rebuilds every study block from now to the last final ----------
+# The model sees the student's message, every final (date, format, coverage), the last few days' blocks and ticks, the
+# blocks still to come and all busy time on every calendar. It proposes the whole plan from now on: blocks to keep
+# (moved or retitled if need be), blocks to drop and new ones, plus corrected ticks for past blocks. Phial checks the
+# proposal against the calendar (free time, finals, the day's limit) and asks again once if it breaks a rule. Nothing
+# is written until the student presses Apply, and an applied rework can be undone in one step.
+REWORK_RULES = """You rebuild a university student's finals study calendar after their plans changed. Reply with one
+JSON object and nothing else (no prose, no code fence).
+
+What to do:
+- Treat the student's message as the truth about what they did and what changed. Correct the ticks of past blocks to
+  match it ("done", "missed", or null for not ticked): a block they say they did is done; one they didn't do is missed.
+- Then plan every study block from now until the last final so that everything that still matters gets covered before
+  each final: what was missed, what's left of each course's coverage, timed practice papers, marking and redoing
+  misses, and a light review before each final. Don't repeat what they've already done well; earlier or lighter
+  material can be folded into a practice block rather than given its own.
+- Keep the existing future blocks that still make sense (put their uid in "keep"; you may change their times, title or
+  notes) and drop the ones that no longer do (leave them out). Add new blocks where needed ("keep": "").
+- Never lose material: drop a block only if what it covers is done or is covered by another block in your plan. If
+  time is short, merge it into another block of the same course and say so in that block's title and notes. Check
+  each course's rules for what the final weighs (homework, in-class exercises, past papers) and make sure each part
+  has time in proportion to its weight.
+- Follow the learning research: spread a course across days (spacing), mix courses within a day (no more than two
+  blocks of one course in a day unless its final is the next day), practise with real past papers and timed mocks as
+  a final gets close, mark and redo a mock soon after it, nothing new the day before a final (only review), on the
+  day of a final at most a short light review before it, and no late nights before a final.
+- Rules you must keep: blocks only in the free time listed (keep 10 minutes clear of anything else), within study
+  hours, no more than the day's limit of study, each block 30 to 180 minutes (a timed mock may match the final's
+  length), every block of a course ends at least an hour before that course's final starts, and nothing starts
+  before the earliest start time given.
+- Titles look like the existing ones: "STUDY · <COURSE CODE> · <KIND IN CAPITALS>: <the specific task>" (kinds such as
+  LEARN, PRACTISE, TIMED MOCK, MARK + REDO, REVIEW, LIGHT). Notes say exactly what to do and with which files, reusing
+  the wording of the existing blocks' notes where it still applies. Keep notes under 500 characters.
+
+JSON shape:
+{"summary": "2-4 short sentences to the student (you, your) on what changed and why",
+ "status": [{"uid": "<past block uid>", "status": "done" | "missed" | null}],
+ "blocks": [{"keep": "<uid of an existing future block, or empty>", "course": "<course code>",
+             "start": "YYYY-MM-DD HH:MM", "end": "YYYY-MM-DD HH:MM", "title": "...", "notes": "..."}]}
+"status" lists only past blocks whose tick should change. "blocks" is the complete list of study blocks from now on."""
+REWORKS: dict[str, dict] = {}
+SAVED = ROOT / "data" / "reworks"   # a ready proposal survives a restart of the server
+
+
+def saved_job(rid: str) -> dict | None:
+    if rid not in REWORKS and re.fullmatch(r"[0-9a-f]{12}", rid) and (SAVED / f"{rid}.json").exists():
+        REWORKS[rid] = json.loads((SAVED / f"{rid}.json").read_text())
+    return REWORKS.get(rid)
+
+
+def save_job(job: dict):
+    SAVED.mkdir(parents=True, exist_ok=True)
+    (SAVED / f"{job['id']}.json").write_text(json.dumps({k: v for k, v in job.items() if k != "task"}))
+
+
+def _when(t: float) -> str:
+    return datetime.datetime.fromtimestamp(t).strftime("%a %b %d %H:%M")
+
+
+async def plan_world() -> dict:
+    """Everything a rework needs: finals, busy time, and the plan's blocks around now."""
+    now = time.time()
+    exams = {c: e for c in COURSES if (e := course_rules(c)[1]) and e.timestamp() > now}
+    finals = {c: (e.timestamp(), e.timestamp() + exam_minutes(c) * 60) for c, e in exams.items()}
+    until = max((e for _, e in finals.values()), default=now + 14 * 86400)
+    events = await calendar_helper("events", str(int(now - 3 * 86400)), str(int(until + 86400)))
+    busy = sorted((e["start"], e["end"], e["title"]) for e in events
+                  if not e["allDay"] and not e["free"] and e["calendar"] not in IGNORE_CALENDARS and e["end"] > now
+                  and (e["calendar"] != CALENDAR or not e["title"].startswith("STUDY")))
+    busy += [(s, e, f"{c} FINAL") for c, (s, e) in finals.items()]
+    conn = db()
+    study = [dict(r) for r in conn.execute("select * from blocks where course != '' and title like 'STUDY%' "
+                                           "and end > ? order by start", (now - 3 * 86400,))]
+    past = [b for b in study if b["start"] < now]          # one under way counts as past: it stays where it is
+    ahead = [b for b in study if b["start"] >= now]
+    busy += [(b["start"], b["end"], "study block under way") for b in past if b["end"] > now]
+    return {"now": now, "finals": finals, "until": until, "events": events, "busy": sorted(busy),
+            "past": past, "ahead": ahead}
+
+
+def rework_brief(w: dict, text: str) -> str:
+    now = w["now"]
+    lines = [f"Now: {_when(now)} ({datetime.datetime.fromtimestamp(now):%Y-%m-%d %H:%M}). Earliest start for a new "
+             f"block: {datetime.datetime.fromtimestamp(now + 1800):%Y-%m-%d %H:%M}.",
+             f"Study hours: {STUDY_HOURS[0]:02d}:00 to {STUDY_HOURS[1] % 24:02d}:00, unless the student's message says "
+             f"otherwise. Day's limit: {DAY_CAP} hours of study.", "", "# What the student says changed", text.strip(), "",
+             "# Finals"]
+    for c, (s, e) in sorted(w["finals"].items(), key=lambda x: x[1]):
+        r = review(c)
+        lines.append(f"## {c}: final {_when(s)} to {datetime.datetime.fromtimestamp(e):%H:%M}")
+        lines.append(course_rules(c)[0].strip()[:1800])
+        if r["due"]:
+            lines.append("Quiz topics due for review: " + ", ".join(i["topic"] for i in r["due"][:12]))
+        lines.append("")
+    lines.append("# Past study blocks (last 3 days) and their ticks")
+    for b in w["past"]:
+        lines.append(f"- uid {b['uid']} | {_when(b['start'])}-{datetime.datetime.fromtimestamp(b['end']):%H:%M} | "
+                     f"{b['status'] or 'not ticked'} | {b['title'][:200]}")
+    lines += ["", "# Future study blocks now in the calendar"]
+    for b in w["ahead"]:
+        lines.append(f"- uid {b['uid']} | {_when(b['start'])}-{datetime.datetime.fromtimestamp(b['end']):%H:%M} | "
+                     f"{b['title'][:220]}\n  notes: {(b['notes'] or '').replace(chr(10), ' ')[:350]}")
+    lines += ["", "# Busy (no study here): other calendars, classes, shifts, finals"]
+    for s, e, t in w["busy"]:
+        lines.append(f"- {_when(s)}-{datetime.datetime.fromtimestamp(e):%a %H:%M} {t[:50]}")
+    return "\n".join(lines)
+
+
+def _parse_plan(raw: str) -> dict:
+    start, end = raw.find("{"), raw.rfind("}")
+    if start < 0 or end < 0:
+        raise ValueError("the answer had no plan in it")
+    plan = json.loads(raw[start:end + 1])
+    for b in plan.get("blocks", []):
+        b["s"] = datetime.datetime.strptime(b["start"].strip(), "%Y-%m-%d %H:%M").timestamp()
+        b["e"] = datetime.datetime.strptime(b["end"].strip(), "%Y-%m-%d %H:%M").timestamp()
+    plan["blocks"].sort(key=lambda b: b["s"])
+    return plan
+
+
+def check_plan(plan: dict, w: dict) -> tuple[list[str], list[str]]:
+    """(rules broken, softer worries) for a proposed plan."""
+    hard, soft = [], []
+    ahead = {b["uid"] for b in w["ahead"]}
+    past = {b["uid"] for b in w["past"]}
+    load: dict[str, float] = {}
+    kept = set()
+    for b in plan["blocks"]:
+        name = f"{b['start']} {b['title'][:60]}"
+        if b["course"] not in COURSES:
+            hard.append(f"{name}: unknown course {b['course']}")
+        if b["e"] <= b["s"]:
+            hard.append(f"{name}: ends before it starts")
+        if b["s"] < w["now"] + 900:
+            hard.append(f"{name}: starts in the past or right now")
+        if b.get("keep"):
+            if b["keep"] not in ahead:
+                hard.append(f"{name}: keep {b['keep']} isn't a future block")
+            elif b["keep"] in kept:
+                hard.append(f"{name}: block {b['keep']} kept twice")
+            kept.add(b["keep"])
+        if b["course"] in w["finals"] and b["e"] > w["finals"][b["course"]][0] - 3600:
+            hard.append(f"{name}: ends less than an hour before (or after) the {b['course']} final")
+        for s, e, t in w["busy"]:
+            if s - 600 < b["e"] and e + 600 > b["s"]:
+                hard.append(f"{name}: overlaps (or is within 10 min of) busy time {_when(s)} {t[:40]}")
+                break
+        day = datetime.datetime.fromtimestamp(b["s"] - 5 * 3600).date().isoformat()   # after midnight counts as the night before
+        load[day] = load.get(day, 0) + b["e"] - b["s"]
+        hour = datetime.datetime.fromtimestamp(b["s"]).hour
+        end_dt = datetime.datetime.fromtimestamp(b["e"])
+        if hour < STUDY_HOURS[0] or end_dt.hour + end_dt.minute / 60 > STUDY_HOURS[1] or end_dt.date() > datetime.datetime.fromtimestamp(b["s"]).date():
+            soft.append(f"{name}: outside study hours")
+        if not 30 * 60 <= b["e"] - b["s"] <= 4 * 3600:
+            soft.append(f"{name}: {int((b['e'] - b['s']) / 60)} min long")
+    for a, b in zip(plan["blocks"], plan["blocks"][1:]):
+        if b["s"] < a["e"] + 600:
+            hard.append(f"{b['start']} {b['title'][:50]}: overlaps or is within 10 min of {a['start']} {a['title'][:50]}")
+    for day, sec in load.items():
+        if sec > DAY_CAP * 3600 + 60:
+            hard.append(f"{day}: {sec / 3600:.1f} h of study, over the {DAY_CAP} h limit")
+    for s in plan.get("status", []):
+        if s.get("uid") not in past:
+            hard.append(f"status for {s.get('uid')}: not one of the past blocks")
+    return hard, soft
+
+
+async def ask_model(system: str, message: str) -> str:
+    opts = ClaudeAgentOptions(cwd=str(ROOT), setting_sources=[], env=AGENT_ENV, system_prompt=system, tools=[],
+                              allowed_tools=[], strict_mcp_config=True, max_turns=1, model=MODEL, effort=EFFORT,
+                              max_buffer_size=64 * 2**20)
+    text = ""
+    async with ClaudeSDKClient(opts) as client:
+        await client.query(message)
+        async for msg in client.receive_response():
+            if isinstance(msg, AssistantMessage):
+                text += "".join(b.text for b in msg.content if isinstance(b, TextBlock))
+    return text
+
+
+async def run_rework(job: dict):
+    try:
+        job["stage"] = "Reading your calendar"
+        w = await plan_world()
+        brief = rework_brief(w, job["text"])
+        job["stage"] = "Planning (this takes a minute or two)"
+        raw = await ask_model(REWORK_RULES, brief)
+        plan = _parse_plan(raw)
+        hard, soft = check_plan(plan, w)
+        if hard:
+            job["stage"] = "Fixing a few clashes"
+            raw = await ask_model(REWORK_RULES, brief + "\n\n# Your previous plan\n" + raw + "\n\n# It breaks these rules: "
+                                  "fix them and send the whole plan again\n" + "\n".join("- " + h for h in hard[:40]))
+            plan = _parse_plan(raw)
+            hard, soft = check_plan(plan, w)
+        before = {b["uid"]: b for b in w["ahead"]}
+        changes = []
+        for b in plan["blocks"]:
+            old = before.get(b.get("keep") or "")
+            kind = "new" if not old else ("same" if abs(old["start"] - b["s"]) < 60 and abs(old["end"] - b["e"]) < 60
+                                          and old["title"] == b["title"] else "changed")
+            changes.append({**b, "kind": kind, "was": {"start": old["start"], "end": old["end"], "title": old["title"]} if old else None})
+        dropped = [b for u, b in before.items() if u not in {x.get("keep") for x in plan["blocks"]}]
+        past = {b["uid"]: b for b in w["past"]}
+        ticks = [{"uid": s["uid"], "status": s.get("status"), "title": past[s["uid"]]["title"],
+                  "start": past[s["uid"]]["start"], "was": past[s["uid"]]["status"]}
+                 for s in plan.get("status", []) if s.get("uid") in past and s.get("status") != past[s["uid"]]["status"]]
+        job.update(status="ready", stage="", summary=plan.get("summary", ""), blocks=changes, dropped=dropped,
+                   ticks=ticks, problems=hard, worries=soft)
+        save_job(job)
+    except Exception as error:
+        job.update(status="error", error=str(error)[:500])
+
+
+async def apply_rework(job: dict) -> dict:
+    """Write a proposal to the calendar, keeping what's needed to undo it."""
+    conn = db()
+    now = time.time()
+    events = await calendar_helper("events", str(int(now - 3 * 86400)), str(int(max([b["e"] for b in job["blocks"]] + [now]) + 86400)))
+    rows = {r["uid"]: dict(r) for r in conn.execute("select * from blocks")}
+    def local_of(row):
+        return next((e["local"] for e in events if e["calendar"] == CALENDAR and e["title"] == row["title"]
+                     and abs(e["start"] - row["start"]) < 60), None)
+    undo = {"ticks": [], "added": [], "deleted": [], "updated": [], "moves": [], "markers": []}
+    failed = []
+    for t in job["ticks"]:
+        undo["ticks"].append([t["uid"], rows.get(t["uid"], {}).get("status")])
+        conn.execute("update blocks set status = ?, marked = ? where uid = ?", (t["status"], now, t["uid"]))
+    for b in job["dropped"]:
+        row = rows.get(b["uid"])
+        local = row and local_of(row)
+        if not local:
+            failed.append(f"couldn't find {b['title'][:50]} in Calendar"); continue
+        await calendar_helper("delete", body={"local": local})
+        conn.execute("delete from blocks where uid = ?", (b["uid"],))
+        undo["deleted"].append({k: row[k] for k in ("title", "start", "end", "notes", "course")})
+    for b in job["blocks"]:
+        if b["kind"] == "same":
+            continue
+        notes = b.get("notes", "")
+        if b["kind"] == "changed":
+            row = rows.get(b["keep"])
+            local = row and local_of(row)
+            if not local:
+                failed.append(f"couldn't find {row['title'][:50] if row else b['keep']} in Calendar"); continue
+            await calendar_helper("update", body={"local": local, "title": b["title"], "notes": notes, "start": b["s"], "end": b["e"]})
+            conn.execute("update blocks set title = ?, notes = ?, start = ?, end = ? where uid = ?",
+                         (b["title"], notes, b["s"], b["e"], b["keep"]))
+            undo["updated"].append({"local": local, "title": row["title"], "notes": row["notes"] or "",
+                                    "start": row["start"], "end": row["end"]})
+        else:
+            made = await calendar_helper("add", body={"calendar": CALENDAR, "title": b["title"], "start": b["s"],
+                                                      "end": b["e"], "notes": notes, "alert": 10})
+            conn.execute("insert or replace into blocks (uid, title, course, start, end, notes) values (?, ?, ?, ?, ?, ?)",
+                         (made["id"], b["title"], b["course"], b["s"], b["e"], notes))
+            undo["added"].append(made["local"])
+    # the rework has placed every missed block, so none waits to be moved; earlier single moves are folded into it
+    for m in conn.execute("select id from moves where undone is null").fetchall():
+        undo["moves"].append(m["id"])
+    conn.execute("update moves set undone = ? where undone is null", (now,))
+    for r in conn.execute("select uid from blocks where status = 'missed' and course != '' and end < ?", (now,)).fetchall():
+        cur = conn.execute("insert into moves (from_uid, kind, note, at) values (?, 'rework', ?, ?)",
+                           (r["uid"], "Covered by your reworked plan.", now))
+        undo["markers"].append(cur.lastrowid)
+    cur = conn.execute("insert into reworks (text, summary, undo, at) values (?, ?, ?, ?)",
+                       (job["text"], job.get("summary", ""), json.dumps(undo), now))
+    conn.commit()
+    plan_state["task"] = asyncio.create_task(sync_plan())
+    return {"ok": True, "id": cur.lastrowid, "failed": failed}
+
+
+async def undo_rework(rid: int) -> dict:
+    conn = db()
+    row = conn.execute("select * from reworks where id = ? and undone is null", (rid,)).fetchone()
+    if not row:
+        return {"ok": False}
+    u = json.loads(row["undo"])
+    for local in u["added"]:
+        with contextlib.suppress(RuntimeError):
+            await calendar_helper("delete", body={"local": local})
+    for x in u["updated"]:
+        with contextlib.suppress(RuntimeError):
+            await calendar_helper("update", body=x)
+    for x in u["deleted"]:
+        await calendar_helper("add", body={"calendar": CALENDAR, "title": x["title"], "start": x["start"],
+                                           "end": x["end"], "notes": x["notes"] or "", "alert": 10})
+    for uid, status in u["ticks"]:
+        conn.execute("update blocks set status = ? where uid = ?", (status, uid))
+    if u["markers"]:
+        conn.execute(f"delete from moves where id in ({','.join('?' * len(u['markers']))})", u["markers"])
+    if u["moves"]:
+        conn.execute(f"update moves set undone = null where id in ({','.join('?' * len(u['moves']))})", u["moves"])
+    conn.execute("update reworks set undone = ? where id = ?", (time.time(), rid))
+    conn.commit()
+    await sync_plan()
+    return {"ok": True}
+
+
+async def plan_rework(request: Request):
+    body = await request.json()
+    if not (body.get("text") or "").strip():
+        return JSONResponse({"error": "Say what changed first."}, status_code=400)
+    job = {"id": uuid.uuid4().hex[:12], "text": body["text"], "status": "working", "stage": "Starting"}
+    REWORKS[job["id"]] = job
+    job["task"] = asyncio.create_task(run_rework(job))
+    return JSONResponse({"id": job["id"]})
+
+
+async def plan_rework_get(request: Request):
+    job = saved_job(request.path_params["id"])
+    if not job:
+        return JSONResponse({"status": "error", "error": "That proposal has expired: ask again."}, status_code=404)
+    return JSONResponse({k: v for k, v in job.items() if k != "task"})
+
+
+async def plan_rework_apply(request: Request):
+    job = saved_job(request.path_params["id"])
+    if not job or job.get("status") != "ready":
+        return JSONResponse({"ok": False, "error": "Nothing ready to apply."}, status_code=400)
+    try:
+        out = await apply_rework(job)
+    except Exception as error:
+        return JSONResponse({"ok": False, "error": str(error)[:300]}, status_code=500)
+    job["status"] = "applied"
+    save_job(job)
+    return JSONResponse(out)
+
+
+async def plan_rework_undo(request: Request):
+    return JSONResponse(await undo_rework(int(request.path_params["id"])))
+
+
+# ---------- editing a block by hand: move, resize, rename, delete or add, straight into Calendar ----------
+async def _local(row) -> str | None:
+    events = await calendar_helper("events", str(int(row["start"] - 120)), str(int(row["end"] + 120)))
+    return next((e["local"] for e in events if e["calendar"] == CALENDAR and e["title"] == row["title"]
+                 and abs(e["start"] - row["start"]) < 60), None)
+
+
+async def plan_edit(request: Request):
+    body = await request.json()
+    conn = db()
+    row = conn.execute("select * from blocks where uid = ?", (body.get("uid"),)).fetchone()
+    if not row and body.get("was"):  # a block just added gets Calendar's own id when the plan is next read
+        row = conn.execute("select * from blocks where title = ? and abs(start - ?) < 60",
+                           (body["was"].get("title"), body["was"].get("start", 0))).fetchone()
+    if not row:
+        return JSONResponse({"ok": False, "error": "No such block: try Sync."}, status_code=404)
+    prev = {"uid": row["uid"], "title": row["title"], "notes": row["notes"] or "", "start": row["start"], "end": row["end"]}
+    try:
+        local = await _local(row)
+        if not local:
+            return JSONResponse({"ok": False, "error": "Couldn't find it in Calendar: try Sync."}, status_code=404)
+        if body.get("delete"):
+            await calendar_helper("delete", body={"local": local})
+            conn.execute("delete from blocks where uid = ?", (row["uid"],))
+        else:
+            new = {k: body[k] for k in ("title", "notes", "start", "end") if k in body}
+            if new.get("end", row["end"]) <= new.get("start", row["start"]):
+                return JSONResponse({"ok": False, "error": "A block has to end after it starts."}, status_code=400)
+            await calendar_helper("update", body={"local": local, **new})
+            conn.execute(f"update blocks set {', '.join(k + ' = ?' for k in new)} where uid = ?", [*new.values(), row["uid"]])
+    except RuntimeError as error:
+        return JSONResponse({"ok": False, "error": str(error)}, status_code=500)
+    conn.commit()
+    return JSONResponse({"ok": True, "prev": {**prev, "course": row["course"]}})
+
+
+async def plan_add(request: Request):
+    body = await request.json()
+    course = body.get("course") if body.get("course") in COURSES else ""
+    title = body.get("title") or (f"STUDY · {course} · " + (body.get("task") or "Study").strip() if course else "STUDY · " + (body.get("task") or "Study"))
+    start, end = float(body["start"]), float(body["end"])
+    if end <= start:
+        return JSONResponse({"ok": False, "error": "A block has to end after it starts."}, status_code=400)
+    try:
+        made = await calendar_helper("add", body={"calendar": CALENDAR, "title": title, "start": start, "end": end,
+                                                  "notes": body.get("notes", ""), "alert": 10})
+    except RuntimeError as error:
+        return JSONResponse({"ok": False, "error": str(error)}, status_code=500)
+    conn = db()
+    conn.execute("insert or replace into blocks (uid, title, course, start, end, notes) values (?, ?, ?, ?, ?, ?)",
+                 (made["id"], title, block_course(title), start, end, body.get("notes", "")))
+    conn.commit()
+    plan_state["task"] = asyncio.create_task(sync_plan())
+    return JSONResponse({"ok": True, "uid": made["id"], "title": title})
 
 
 # ---------- the path: one research-backed order for the day, shared by Home, the plan, courses and chats ----------
@@ -884,7 +1275,7 @@ def _stream(run: Run) -> StreamingResponse:
 
 # ---------- routes ----------
 async def page(_):
-    return FileResponse(ROOT / "web" / "index.html")
+    return FileResponse(ROOT / "web" / "index.html", headers={"Cache-Control": "no-cache"})  # always the latest after an update
 
 
 async def courses(_):
@@ -1128,6 +1519,10 @@ app = Starlette(routes=[
     Route("/api/plan/mark", plan_mark, methods=["POST"]), Route("/api/plan/undo", plan_undo, methods=["POST"]),
     Route("/api/plan/propose", plan_propose), Route("/api/plan/move-missed", plan_move_missed, methods=["POST"]), Route("/api/path", path),
     Route("/api/path/tick", tick, methods=["POST"]),
+    Route("/api/plan/rework", plan_rework, methods=["POST"]), Route("/api/plan/rework/{id}", plan_rework_get),
+    Route("/api/plan/rework/{id}/apply", plan_rework_apply, methods=["POST"]),
+    Route("/api/plan/rework/{id}/undo", plan_rework_undo, methods=["POST"]),
+    Route("/api/plan/edit", plan_edit, methods=["POST"]), Route("/api/plan/add", plan_add, methods=["POST"]),
     Route("/api/courses", courses), Route("/api/chats", chats), Route("/api/chats/{id}", chat),
     Route("/api/chats/{id}", delete_chat, methods=["DELETE"]),
     Route("/api/ask", ask, methods=["POST"]), Route("/api/chats/{id}/live", live),
