@@ -795,6 +795,7 @@ function bar() {
 // ---------- views ----------
 function showHome() {
   view = "home"; chatId = null;
+  showConf(false);  // a question from the last chat no longer applies
   const upcoming = courses.filter(c => daysTo(c.exam) !== null), next = upcoming[0];
   const totalQuiz = courses.reduce((n, c) => n + c.quizzed, 0), right = courses.reduce((n, c) => n + c.right, 0);
   const hour = new Date().getHours();
@@ -846,6 +847,7 @@ function showCourse(code) {
   const c = courses.find(x => x.code === code);
   if (!c) return go("/", true);
   view = "course"; course = code; chatId = null; chatTitle = ""; showAll = false;
+  showConf(false);  // a question from the last chat no longer applies
   const list = (courses.find(c => c.code === code)?.starters || []).concat(STARTERS).slice(0, 4);
   const due = c.review.due.length;
   const ph = phaseOf(c), rec = { "Learn": ["Pretest me", "Teach me"], "Practise": ["Mixed quiz", "Review due"], "Exam-ready": ["Mock exam", "Review due"], "Exam day": ["Review due"] }[ph?.name] || [];
@@ -1106,6 +1108,7 @@ const Plan = (() => {
 
   async function show() {
     view = "plan"; chatId = null; course = null;
+    showConf(false);  // a question from the last chat no longer applies
     $("#inner").classList.add("wide");
     bar(); drawCourses(); Timer.refresh();
     await load();
